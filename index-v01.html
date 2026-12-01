@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Interactive Attraction Map</title>
+<style>
+:root{--bg:#ffffff;--tip-bg:#1a1a1a;--tip-fg:#ffffff;--ring:#1a1a1a;--btn-bg:#ffffff;--btn-fg:#111111;--btn-bd:#b5b5b5;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#121212;--tip-bg:#f5f5f5;--tip-fg:#111111;--ring:#ffffff;--btn-bg:#242424;--btn-fg:#f2f2f2;--btn-bd:#5a5a5a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121212;--tip-bg:#f5f5f5;--tip-fg:#111111;--ring:#ffffff;--btn-bg:#242424;--btn-fg:#f2f2f2;--btn-bd:#5a5a5a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+.wrap{position:relative;max-width:720px;margin:0 auto}
+.vp{overflow:auto;aspect-ratio:634.8/901.1;background:#fff;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+.vp.zoomed{cursor:grab}
+.vp.panning{cursor:grabbing}
+#map{display:block;width:100%;height:auto}
+#map *{pointer-events:none}
+#map .area{pointer-events:fill}
+#map .hit{pointer-events:all;fill:transparent;stroke:none;cursor:pointer}
+#map .lbl rect{pointer-events:all;cursor:default}
+#map .area:hover{filter:brightness(1.15) saturate(1.1)}
+#map .area.helper{fill:transparent;stroke:none}
+#map .area.helper:hover{filter:none;stroke:var(--ring);stroke-width:1.2}
+#map .hit:hover,#map .hit:focus,#map .hit.active{stroke:var(--ring);stroke-width:1.8;fill:rgba(255,255,255,.25);outline:none}
+#labels{display:none}
+.names-on #labels{display:block}
+#labels line{stroke:#000;stroke-width:.6;stroke-linecap:round}
+#labels rect{fill:#fff;fill-opacity:.93;stroke:#000;stroke-opacity:.55;stroke-width:.4}
+#labels text{fill:#111;font-family:Arial,Helvetica,sans-serif;font-size:5.6px}
+#labels .lbl.on rect{stroke:#e8112d;stroke-opacity:1;stroke-width:1.1;fill-opacity:1}
+#labels .lbl.on line{stroke:#e8112d;stroke-width:1}
+#tip{position:absolute;z-index:5;max-width:260px;padding:8px 11px;border-radius:8px;background:var(--tip-bg);color:var(--tip-fg);font-size:14px;line-height:1.3;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#tip.show{opacity:1;transform:none}
+#tip b{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:10px;background:#e8112d;color:#fff;font-size:12px}
+#tip i{display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:3px;border:1.5px solid var(--tip-fg);vertical-align:-1px}
+.ctrl{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:8px 6px}
+.ctrl button{min-width:42px;height:38px;border-radius:9px;border:1px solid var(--btn-bd);background:var(--btn-bg);color:var(--btn-fg);font:600 20px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);padding:0}
+.ctrl button.small{font-size:12px}
+.ctrl button.names{padding:0 14px;font-size:14px}
+.ctrl button.names[aria-pressed="true"]{background:var(--tip-bg);color:var(--tip-fg);border-color:var(--tip-bg)}
+.ctrl button:hover:not(:disabled){filter:brightness(.94)}
+.ctrl button:disabled{opacity:.4;cursor:default}
+.ctrl button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+<div class="ctrl" role="group" aria-label="Map controls">
+  <button id="tnames" type="button" class="names" aria-pressed="false" title="Show or hide attraction names on the map">Names: OFF</button>
+  <button id="zin" type="button" aria-label="Zoom in">+</button>
+  <button id="zout" type="button" aria-label="Zoom out" disabled>&minus;</button>
+  <button id="zfit" type="button" class="small" aria-label="Reset zoom" disabled>Fit</button>
+</div>
+<div class="vp" id="vp">
+<svg id="map" role="img" aria-label="Illustrated map with numbered attractions" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 634.8 901.1">
+  <!-- Generator: Adobe Illustrator 30.6.0, SVG Export Plug-In . SVG Version: 2.1.4 Build 109)  -->
+  <defs>
+    <style>
+      .st0, .st1, .st2, .st3, .st4, .st5, .st6, .st7, .st8, .st9, .st10, .st11, .st12, .st13, .st14, .st15, .st16 {
+        fill: none;
+      }
+
+      .st17 {
+        font-size: 12px;
+      }
+
+      .st17, .st18, .st19, .st20, .st21, .st22, .st23, .st24, .st25, .st26, .st27, .st28 {
+        font-weight: 700;
+      }
+
+      .st17, .st19 {
+        font-family: HelveticaNeue-Bold, 'Helvetica Neue';
+      }
+
+      .st18, .st20, .st21, .st22, .st23, .st24, .st25, .st26, .st27, .st28 {
+        font-family: HelveticaNeue-CondensedBold, 'Helvetica Neue';
+      }
+
+      .st18, .st23 {
+        font-size: 5.1px;
+        letter-spacing: 0em;
+      }
+
+      .st19, .st29 {
+        font-size: 11px;
+      }
+
+      .st30 {
+        fill: #878787;
+        opacity: .5;
+      }
+
+      .st31 {
+        fill: #bcbcbc;
+      }
+
+      .st31, .st32, .st33, .st34, .st1, .st2, .st3, .st4, .st5, .st6, .st35, .st7, .st36, .st37, .st38, .st39, .st11, .st12, .st13, .st14, .st15, .st16 {
+        stroke: #000;
+      }
+
+      .st31, .st32, .st34, .st35, .st7, .st10 {
+        stroke-miterlimit: 10;
+      }
+
+      .st31, .st34 {
+        stroke-width: 1.1px;
+      }
+
+      .st29, .st40, .st41, .st42 {
+        font-family: HelveticaNeue, 'Helvetica Neue';
+      }
+
+      .st43 {
+        fill: #0076ba;
+      }
+
+      .st44, .st45 {
+        fill: #6e21e8;
+      }
+
+      .st32 {
+        stroke-width: .3px;
+      }
+
+      .st32, .st35 {
+        fill: #1be5ef;
+      }
+
+      .st33, .st46 {
+        fill: #1db100;
+      }
+
+      .st34 {
+        fill: #ae77f7;
+      }
+
+      .st1 {
+        stroke-width: .5px;
+      }
+
+      .st2 {
+        stroke-width: 1px;
+      }
+
+      .st3 {
+        stroke-width: 1px;
+      }
+
+      .st4 {
+        stroke-width: .9px;
+      }
+
+      .st5 {
+        stroke-width: .7px;
+      }
+
+      .st6 {
+        stroke-width: 1.1px;
+      }
+
+      .st47 {
+        clip-path: url(#clippath-17);
+      }
+
+      .st48 {
+        clip-path: url(#clippath-19);
+      }
+
+      .st49 {
+        clip-path: url(#clippath-11);
+      }
+
+      .st50 {
+        clip-path: url(#clippath-16);
+      }
+
+      .st51 {
+        clip-path: url(#clippath-18);
+      }
+
+      .st52 {
+        clip-path: url(#clippath-10);
+      }
+
+      .st53 {
+        clip-path: url(#clippath-15);
+      }
+
+      .st54 {
+        clip-path: url(#clippath-13);
+      }
+
+      .st55 {
+        clip-path: url(#clippath-14);
+      }
+
+      .st56 {
+        clip-path: url(#clippath-12);
+      }
+
+      .st57 {
+        clip-path: url(#clippath-61);
+      }
+
+      .st58 {
+        clip-path: url(#clippath-60);
+      }
+
+      .st59 {
+        clip-path: url(#clippath-62);
+      }
+
+      .st60 {
+        clip-path: url(#clippath-63);
+      }
+
+      .st61 {
+        clip-path: url(#clippath-50);
+      }
+
+      .st62 {
+        clip-path: url(#clippath-55);
+      }
+
+      .st63 {
+        clip-path: url(#clippath-52);
+      }
+
+      .st64 {
+        clip-path: url(#clippath-57);
+      }
+
+      .st65 {
+        clip-path: url(#clippath-54);
+      }
+
+      .st66 {
+        clip-path: url(#clippath-56);
+      }
+
+      .st67 {
+        clip-path: url(#clippath-53);
+      }
+
+      .st68 {
+        clip-path: url(#clippath-51);
+      }
+
+      .st69 {
+        clip-path: url(#clippath-58);
+      }
+
+      .st70 {
+        clip-path: url(#clippath-59);
+      }
+
+      .st71 {
+        clip-path: url(#clippath-31);
+      }
+
+      .st72 {
+        clip-path: url(#clippath-32);
+      }
+
+      .st73 {
+        clip-path: url(#clippath-33);
+      }
+
+      .st74 {
+        clip-path: url(#clippath-34);
+      }
+
+      .st75 {
+        clip-path: url(#clippath-35);
+      }
+
+      .st76 {
+        clip-path: url(#clippath-39);
+      }
+
+      .st77 {
+        clip-path: url(#clippath-30);
+      }
+
+      .st78 {
+        clip-path: url(#clippath-36);
+      }
+
+      .st79 {
+        clip-path: url(#clippath-37);
+      }
+
+      .st80 {
+        clip-path: url(#clippath-38);
+      }
+
+      .st81 {
+        clip-path: url(#clippath-27);
+      }
+
+      .st82 {
+        clip-path: url(#clippath-29);
+      }
+
+      .st83 {
+        clip-path: url(#clippath-26);
+      }
+
+      .st84 {
+        clip-path: url(#clippath-28);
+      }
+
+      .st85 {
+        clip-path: url(#clippath-20);
+      }
+
+      .st86 {
+        clip-path: url(#clippath-21);
+      }
+
+      .st87 {
+        clip-path: url(#clippath-22);
+      }
+
+      .st88 {
+        clip-path: url(#clippath-23);
+      }
+
+      .st89 {
+        clip-path: url(#clippath-24);
+      }
+
+      .st90 {
+        clip-path: url(#clippath-25);
+      }
+
+      .st91 {
+        clip-path: url(#clippath-41);
+      }
+
+      .st92 {
+        clip-path: url(#clippath-42);
+      }
+
+      .st93 {
+        clip-path: url(#clippath-43);
+      }
+
+      .st94 {
+        clip-path: url(#clippath-44);
+      }
+
+      .st95 {
+        clip-path: url(#clippath-45);
+      }
+
+      .st96 {
+        clip-path: url(#clippath-49);
+      }
+
+      .st97 {
+        clip-path: url(#clippath-40);
+      }
+
+      .st98 {
+        clip-path: url(#clippath-46);
+      }
+
+      .st99 {
+        clip-path: url(#clippath-47);
+      }
+
+      .st100 {
+        clip-path: url(#clippath-48);
+      }
+
+      .st20, .st21, .st22, .st23, .st28 {
+        fill: #fffaf3;
+      }
+
+      .st20, .st21, .st22, .st24, .st25, .st26 {
+        font-size: 6.8px;
+      }
+
+      .st20, .st24 {
+        letter-spacing: 0em;
+      }
+
+      .st21, .st25 {
+        letter-spacing: 0em;
+      }
+
+      .st101 {
+        clip-path: url(#clippath-1);
+      }
+
+      .st102 {
+        clip-path: url(#clippath-3);
+      }
+
+      .st103 {
+        clip-path: url(#clippath-4);
+      }
+
+      .st104 {
+        clip-path: url(#clippath-2);
+      }
+
+      .st105 {
+        clip-path: url(#clippath-7);
+      }
+
+      .st106 {
+        clip-path: url(#clippath-6);
+      }
+
+      .st107 {
+        clip-path: url(#clippath-9);
+      }
+
+      .st108 {
+        clip-path: url(#clippath-8);
+      }
+
+      .st109 {
+        clip-path: url(#clippath-5);
+      }
+
+      .st22, .st26 {
+        letter-spacing: 0em;
+      }
+
+      .st110 {
+        letter-spacing: 0em;
+      }
+
+      .st40 {
+        font-size: 5.4px;
+      }
+
+      .st41 {
+        font-size: 4px;
+      }
+
+      .st42 {
+        font-size: 3px;
+      }
+
+      .st111, .st36, .st37, .st38, .st39 {
+        fill: #feae00;
+      }
+
+      .st112 {
+        letter-spacing: 0em;
+      }
+
+      .st113 {
+        fill: #ff42a1;
+      }
+
+      .st114 {
+        letter-spacing: 0em;
+      }
+
+      .st7 {
+        stroke-width: 1px;
+      }
+
+      .st36 {
+        stroke-width: .8px;
+      }
+
+      .st37 {
+        stroke-width: .5px;
+      }
+
+      .st38 {
+        stroke-width: 1px;
+      }
+
+      .st115 {
+        fill: red;
+      }
+
+      .st116 {
+        fill: #fff056;
+      }
+
+      .st8 {
+        stroke-dasharray: 5.4 .9;
+        stroke-width: 1.8px;
+      }
+
+      .st8, .st9 {
+        stroke: #6e21e8;
+      }
+
+      .st45 {
+        opacity: .5;
+      }
+
+      .st9 {
+        stroke-dasharray: 6 1;
+        stroke-width: 2px;
+      }
+
+      .st117 {
+        letter-spacing: 0em;
+      }
+
+      .st118 {
+        letter-spacing: 0em;
+      }
+
+      .st119 {
+        letter-spacing: 0em;
+      }
+
+      .st120 {
+        letter-spacing: 0em;
+      }
+
+      .st121 {
+        letter-spacing: 0em;
+      }
+
+      .st122 {
+        letter-spacing: 0em;
+      }
+
+      .st123 {
+        letter-spacing: 0em;
+      }
+
+      .st27, .st28 {
+        font-size: 7.9px;
+      }
+
+      .st124 {
+        fill: #b51700;
+      }
+
+      .st10 {
+        stroke: #0076ba;
+        stroke-width: .8px;
+      }
+
+      .st125 {
+        clip-path: url(#clippath);
+      }
+
+      .st12 {
+        stroke-width: 20px;
+      }
+
+      .st13 {
+        stroke-width: 13px;
+      }
+
+      .st14 {
+        stroke-width: 13.2px;
+      }
+
+      .st15 {
+        stroke-width: 13.2px;
+      }
+
+      .st16 {
+        stroke-width: 11.5px;
+      }
+    </style>
+    <clipPath id="clippath">
+      <rect class="st0" x="438.1" y="139.5" width="15" height="248.8"/>
+    </clipPath>
+    <clipPath id="clippath-1">
+      <rect class="st0" x="32.1" y="112.1" width="612" height="683.7"/>
+    </clipPath>
+    <clipPath id="clippath-2">
+      <rect class="st0" x="397.9" y="23.7" width="15" height="122.4"/>
+    </clipPath>
+    <clipPath id="clippath-3">
+      <rect class="st0" x="-8" y="10.2" width="612" height="336.3"/>
+    </clipPath>
+    <clipPath id="clippath-4">
+      <rect class="st0" x="321.1" y="142.8" width="15" height="500.4"/>
+    </clipPath>
+    <clipPath id="clippath-5">
+      <rect class="st0" x="29.1" y="119.1" width="612" height="547.8"/>
+    </clipPath>
+    <clipPath id="clippath-6">
+      <rect class="st0" x="507" y="22.4" width="15" height="621"/>
+    </clipPath>
+    <clipPath id="clippath-7">
+      <rect class="st0" x="-25.5" y="-16.3" width="612" height="895.5"/>
+    </clipPath>
+    <clipPath id="clippath-8">
+      <rect class="st0" x="181" y="138.7" width="428.2" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-9">
+      <rect class="st0" x="156" y="79.2" width="478.1" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-10">
+      <rect class="st0" x="183.7" y="248.7" width="336.3" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-11">
+      <rect class="st0" x="97.3" y="374.7" width="511.9" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-12">
+      <rect class="st0" x="67.4" y="63.2" width="571.6" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-13">
+      <rect class="st0" x="263.7" y="795.2" width="344.4" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-14">
+      <rect class="st0" x="239.5" y="629.7" width="369" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-15">
+      <rect class="st0" x="321.1" y="545.4" width="288" height="15"/>
+    </clipPath>
+    <clipPath id="clippath-16">
+      <rect class="st0" x="178.5" y="121.2" width="133.6" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-17">
+      <rect class="st0" x="185.9" y="231.5" width="109" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-18">
+      <rect class="st0" x="359.1" y="353.6" width="109" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-19">
+      <rect class="st0" x="403.7" y="528.1" width="109" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-20">
+      <rect class="st0" x="417.8" y="613" width="109" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-21">
+      <rect class="st0" x="472.8" y="777" width="128.9" height="25.7"/>
+    </clipPath>
+    <clipPath id="clippath-22">
+      <rect class="st0" x="330.4" y="623.1" width="15" height="49.3" transform="translate(-348.8 398.1) rotate(-42.5)"/>
+    </clipPath>
+    <clipPath id="clippath-23">
+      <rect class="st0" x="330.4" y="755.3" width="78.1" height="15" transform="translate(-397.7545 1122.9189) rotate(-89.3009)"/>
+    </clipPath>
+    <clipPath id="clippath-24">
+      <polygon class="st0" points="344.9 662.6 363.4 724 376.4 724.4 359.1 661.4 344.9 662.6"/>
+    </clipPath>
+    <clipPath id="clippath-25">
+      <rect class="st0" x="521.9" y="399.9" width="25.2" height="109"/>
+    </clipPath>
+    <clipPath id="clippath-26">
+      <rect class="st0" x="-25.4" y="52.8" width="612" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-27">
+      <rect class="st0" x="331.5" y="99.8" width="26.2" height="109"/>
+    </clipPath>
+    <clipPath id="clippath-28">
+      <rect class="st0" x="335.5" y="100.6" width="17" height="107.4"/>
+    </clipPath>
+    <clipPath id="clippath-29">
+      <rect class="st0" x="17.5" y="68.9" width="612" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-30">
+      <rect class="st0" x="451.1" y="135.5" width="25.2" height="79.5"/>
+    </clipPath>
+    <clipPath id="clippath-31">
+      <rect class="st0" x="31.1" y="76.2" width="612" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-32">
+      <rect class="st0" x="379.5" y="45.8" width="25.2" height="79.5"/>
+    </clipPath>
+    <clipPath id="clippath-33">
+      <rect class="st0" x="-40.4" y="-13.6" width="612" height="792"/>
+    </clipPath>
+    <clipPath id="clippath-34">
+      <rect class="st0" x="43" y="817.9" width="36.7" height="30"/>
+    </clipPath>
+    <clipPath id="clippath-35">
+      <rect class="st0" x="503.1" y="156.9" width="23.8" height="217.6"/>
+    </clipPath>
+    <clipPath id="clippath-36">
+      <rect class="st0" x="85.1" y="618.4" width="250" height="232"/>
+    </clipPath>
+    <clipPath id="clippath-37">
+      <rect class="st0" x="318.9" y="154.4" width="19.5" height="93.5"/>
+    </clipPath>
+    <clipPath id="clippath-38">
+      <rect class="st0" x="264.9" y="482.6" width="50.1" height="54.9"/>
+    </clipPath>
+    <clipPath id="clippath-39">
+      <rect class="st0" x="160.3" y="373.1" width="20.8" height="18.6"/>
+    </clipPath>
+    <clipPath id="clippath-40">
+      <rect class="st0" x="44.1" y="611.9" width="38.2" height="35.1"/>
+    </clipPath>
+    <clipPath id="clippath-41">
+      <rect class="st0" x="44.1" y="569.5" width="38.2" height="35.1"/>
+    </clipPath>
+    <clipPath id="clippath-42">
+      <rect class="st0" x="160.9" y="389.7" width="26.8" height="17.9"/>
+    </clipPath>
+    <clipPath id="clippath-43">
+      <rect class="st0" x="160.9" y="357.8" width="26.5" height="17.6"/>
+    </clipPath>
+    <clipPath id="clippath-44">
+      <rect class="st0" x="500.5" y="267.7" width="18.7" height="107"/>
+    </clipPath>
+    <clipPath id="clippath-45">
+      <rect class="st0" x="44.1" y="695.1" width="38.2" height="35.1"/>
+    </clipPath>
+    <clipPath id="clippath-46">
+      <rect class="st0" x="43" y="734.2" width="39.3" height="36"/>
+    </clipPath>
+    <clipPath id="clippath-47">
+      <rect class="st0" x="43" y="776" width="38.3" height="35.2"/>
+    </clipPath>
+    <clipPath id="clippath-48">
+      <rect class="st0" x="327.1" y="299.1" width="35.7" height="33.7"/>
+    </clipPath>
+    <clipPath id="clippath-49">
+      <rect class="st0" x="368" y="704.4" width="40.4" height="42.1"/>
+    </clipPath>
+    <clipPath id="clippath-50">
+      <rect class="st0" x="344.9" y="704.2" width="15" height="56.6"/>
+    </clipPath>
+    <clipPath id="clippath-51">
+      <rect class="st0" x="318.9" y="394.3" width="19.5" height="144.6"/>
+    </clipPath>
+    <clipPath id="clippath-52">
+      <rect class="st0" x="383.1" y="652.6" width="116.9" height="49"/>
+    </clipPath>
+    <clipPath id="clippath-53">
+      <rect class="st0" x="210.4" y="371.8" width="227.7" height="20.7"/>
+    </clipPath>
+    <clipPath id="clippath-54">
+      <rect class="st0" x="344.9" y="245.1" width="92.5" height="21.2"/>
+    </clipPath>
+    <clipPath id="clippath-55">
+      <rect class="st0" x="454.7" y="244.8" width="49.3" height="21.3"/>
+    </clipPath>
+    <clipPath id="clippath-56">
+      <rect class="st0" x="424.6" y="79.2" width="70.2" height="57"/>
+    </clipPath>
+    <clipPath id="clippath-57">
+      <rect class="st0" x="287.6" y="220.1" width="26.6" height="27.5"/>
+    </clipPath>
+    <clipPath id="clippath-58">
+      <rect class="st0" x="318.9" y="563.7" width="19.5" height="63.5"/>
+    </clipPath>
+    <clipPath id="clippath-59">
+      <rect class="st0" x="55.1" y="125.9" width="133.6" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-60">
+      <rect class="st0" x="55.1" y="204.5" width="133.6" height="25.2"/>
+    </clipPath>
+    <clipPath id="clippath-61">
+      <rect class="st0" x="50.1" y="658.7" width="25.6" height="25.3"/>
+    </clipPath>
+    <clipPath id="clippath-62">
+      <rect class="st0" x="323.3" y="547.5" width="11.3" height="11.5"/>
+    </clipPath>
+    <clipPath id="clippath-63">
+      <rect class="st0" x="322.5" y="249.5" width="12.2" height="12.6"/>
+    </clipPath>
+  </defs>
+  <g id="Layer_1">
+    <g class="st125">
+      <g class="st101">
+        <line class="st13" x1="445.6" y1="387.4" x2="445.6" y2="140.3"/>
+      </g>
+    </g>
+    <g class="st104">
+      <g class="st102">
+        <line class="st13" x1="405.4" y1="145.7" x2="405.4" y2="24.1"/>
+      </g>
+    </g>
+    <g class="st103">
+      <g class="st109">
+        <line class="st13" x1="328.6" y1="642.5" x2="328.6" y2="143.5"/>
+      </g>
+    </g>
+    <g class="st106">
+      <g class="st105">
+        <line class="st13" x1="514.5" y1="642.3" x2="514.5" y2="23.6"/>
+      </g>
+    </g>
+    <g class="st108">
+      <g class="st107">
+        <line class="st16" x1="181.8" y1="146.1" x2="608.4" y2="146.2"/>
+      </g>
+    </g>
+    <g class="st52">
+      <line class="st13" x1="184.5" y1="256.2" x2="519.2" y2="256.2"/>
+    </g>
+    <g class="st49">
+      <g class="st56">
+        <line class="st13" x1="98.2" y1="382.1" x2="608.2" y2="382.2"/>
+      </g>
+    </g>
+    <g class="st54">
+      <line class="st15" x1="264.7" y1="802.7" x2="613.7" y2="802.7"/>
+    </g>
+    <g class="st55">
+      <line class="st14" x1="240.5" y1="637.2" x2="614.4" y2="637.2"/>
+    </g>
+    <g class="st53">
+      <line class="st13" x1="322.1" y1="552.9" x2="608.2" y2="552.9"/>
+    </g>
+    <g class="st50">
+      <text class="st29" transform="translate(182.5 134.5)"><tspan x="0" y="0">CENTRAL B</tspan><tspan class="st118" x="60.3" y="0">L</tspan><tspan x="65.4" y="0">VD</tspan></text>
+    </g>
+    <g class="st47">
+      <text class="st29" transform="translate(189.9 244.8)"><tspan x="0" y="0">PINE STREET</tspan></text>
+    </g>
+    <g class="st51">
+      <text class="st29" transform="translate(363.1 367)"><tspan x="0" y="0">CHURCH ST</tspan></text>
+    </g>
+    <g class="st48">
+      <text class="st29" transform="translate(407.7 541.5)"><tspan x="0" y="0">JACKSON STREET</tspan></text>
+    </g>
+    <g class="st85">
+      <text class="st29" transform="translate(421.8 626.3)"><tspan x="0" y="0">SOUTH STREET</tspan></text>
+    </g>
+    <g class="st86">
+      <text class="st29" transform="translate(476.8 790.3)"><tspan x="0" y="0">ANDERSON STREET</tspan></text>
+    </g>
+    <g class="st87">
+      <line class="st13" x1="321.3" y1="629.7" x2="354.4" y2="665.8"/>
+    </g>
+    <g class="st88">
+      <line class="st13" x1="369.9" y1="724" x2="369" y2="801.5"/>
+    </g>
+    <g class="st89">
+      <line class="st12" x1="350.6" y1="661.1" x2="370.9" y2="727.5"/>
+    </g>
+    <g class="st90">
+      <g class="st83">
+        <text class="st29" transform="translate(535.2 504.9) rotate(-90)"><tspan x="0" y="0">MAGNOLIA </tspan><tspan class="st123" x="60.5" y="0">A</tspan><tspan class="st114" x="67.1" y="0">VE </tspan></text>
+      </g>
+    </g>
+    <g class="st81">
+      <g class="st84">
+        <g class="st82">
+          <text class="st29" transform="translate(351.9 204.9) rotate(-90)"><tspan x="0" y="0">ORANGE</tspan></text>
+        </g>
+      </g>
+    </g>
+    <g class="st77">
+      <g class="st71">
+        <text class="st29" transform="translate(464.4 225) rotate(-90)"><tspan x="0" y="0">S. COU</tspan><tspan class="st121" x="37.5" y="0">R</tspan><tspan class="st110" x="44.8" y="0">T ST</tspan></text>
+      </g>
+    </g>
+    <g class="st72">
+      <g class="st73">
+        <text class="st29" transform="translate(392.9 121.2) rotate(-90)"><tspan x="0" y="0">N. COU</tspan><tspan class="st120" x="38.3" y="0">R</tspan><tspan x="45.6" y="0">T ST</tspan></text>
+      </g>
+    </g>
+    <g class="st74">
+      <rect class="st46" x="44.5" y="819.4" width="33.7" height="27"/>
+      <rect class="st11" x="44.5" y="819.4" width="33.7" height="27"/>
+    </g>
+    <g class="st75">
+      <rect class="st111" x="505.8" y="158.3" width="18.3" height="214.9"/>
+      <rect class="st11" x="505.8" y="158.3" width="18.3" height="214.9"/>
+    </g>
+    <g class="st78">
+      <text class="st17" transform="translate(88.8 634.2)"><tspan x="0" y="0">FOOD</tspan></text>
+      <text class="st17" transform="translate(128 634.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(126.8 634.2)"><tspan x="0" y="0">COU</tspan><tspan class="st122" x="27.1" y="0">R</tspan><tspan x="35.6" y="0">T</tspan></text>
+      <text class="st17" transform="translate(89.1 676.5)"><tspan x="0" y="0">INFO</tspan></text>
+      <text class="st17" transform="translate(118 679.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(121.4 676.5)"><tspan x="0" y="0">BOOTHS </tspan></text>
+      <text class="st17" transform="translate(89.1 719.5)"><tspan x="0" y="0">S</tspan><tspan class="st119" x="7.8" y="0">T</tspan><tspan class="st112" x="14" y="0">AGES </tspan></text>
+      <text class="st17" transform="translate(89.1 749.5)"><tspan x="0" y="0">INS</tspan><tspan class="st117" x="20.2" y="0">T</tspan><tspan x="26.4" y="0">ALL</tspan><tspan class="st117" x="48.9" y="0">A</tspan><tspan x="56" y="0">TIONS</tspan></text>
+      <text class="st17" transform="translate(182.1 749.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(185.4 749.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(89.1 764.5)"><tspan x="0" y="0">&amp;</tspan></text>
+      <text class="st17" transform="translate(97.4 764.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(100.7 764.5)"><tspan x="0" y="0">STREET</tspan></text>
+      <text class="st17" transform="translate(147.4 764.5)"><tspan x="0" y="0"> </tspan></text>
+      <text class="st17" transform="translate(150.7 764.5)"><tspan x="0" y="0">PERFORMANCES </tspan></text>
+      <text class="st17" transform="translate(89.1 794.5)"><tspan x="0" y="0">DINNER</tspan></text>
+      <text class="st17" transform="translate(89.1 809.5)"><tspan x="0" y="0">EXPERIENCE </tspan></text>
+      <text class="st17" transform="translate(89.1 839.5)"><tspan x="0" y="0">MARKET</tspan></text>
+    </g>
+    <g class="st79">
+      <rect class="st111" x="320" y="156.1" width="17.3" height="90.2"/>
+      <rect class="st11" x="320" y="156.1" width="17.3" height="90.2"/>
+    </g>
+    <g class="st80">
+      <rect class="st33" x="266.4" y="484.3" width="47.2" height="51.5"/>
+      <rect class="st11" x="266.4" y="484.3" width="47.2" height="51.5"/>
+    </g>
+    <g class="st76">
+      <rect class="st43" x="161.8" y="374.4" width="17.8" height="15.9"/>
+      <rect class="st11" x="161.8" y="374.4" width="17.8" height="15.9"/>
+    </g>
+    <g class="st97">
+      <rect class="st113" x="45.6" y="613.4" width="35.2" height="32.1"/>
+      <rect class="st11" x="45.6" y="613.4" width="35.2" height="32.1"/>
+    </g>
+    <g class="st91">
+      <rect class="st44" x="45.6" y="571" width="35.2" height="32.1"/>
+      <rect class="st11" x="45.6" y="571" width="35.2" height="32.1"/>
+    </g>
+    <g class="st92">
+      <rect class="st113" x="161.7" y="391.2" width="25.1" height="14.9"/>
+      <rect class="st11" x="161.7" y="391.2" width="25.1" height="14.9"/>
+    </g>
+    <g class="st93">
+      <rect class="st113" x="161.7" y="359.3" width="24.9" height="14.6"/>
+      <rect class="st11" x="161.7" y="359.3" width="24.9" height="14.6"/>
+    </g>
+    <g class="st94">
+      <rect class="st113" x="503.7" y="269" width="12.1" height="104.3"/>
+      <rect class="st11" x="503.7" y="269" width="12.1" height="104.3"/>
+    </g>
+    <g class="st95">
+      <rect class="st43" x="45.6" y="696.6" width="35.2" height="32.1"/>
+      <rect class="st11" x="45.6" y="696.6" width="35.2" height="32.1"/>
+    </g>
+    <g class="st98">
+      <rect class="st111" x="44.5" y="735.7" width="36.3" height="33"/>
+      <rect class="st11" x="44.5" y="735.7" width="36.3" height="33"/>
+    </g>
+    <g class="st99">
+      <rect class="st124" x="44.5" y="777.5" width="35.3" height="32.2"/>
+      <rect class="st11" x="44.5" y="777.5" width="35.3" height="32.2"/>
+    </g>
+    <g class="st100">
+      <rect class="st43" x="328.8" y="300.7" width="32.3" height="30.4"/>
+      <rect class="st11" x="328.8" y="300.7" width="32.3" height="30.4"/>
+    </g>
+    <g class="st96">
+      <rect class="st43" x="369.5" y="706.1" width="37.4" height="38.7"/>
+      <rect class="st11" x="369.5" y="706.1" width="37.4" height="38.7"/>
+    </g>
+    <g class="st61">
+      <rect class="st124" x="346.4" y="705.7" width="12" height="53.6"/>
+      <rect class="st11" x="346.4" y="705.7" width="12" height="53.6"/>
+    </g>
+    <g class="st68">
+      <rect class="st111" x="320" y="396" width="17.3" height="141.3"/>
+      <rect class="st2" x="320" y="396" width="17.3" height="141.3"/>
+    </g>
+    <g class="st63">
+      <rect class="st111" x="384.2" y="653.9" width="114.8" height="46.5"/>
+      <rect class="st11" x="384.2" y="653.9" width="114.8" height="46.5"/>
+    </g>
+    <g class="st67">
+      <rect class="st111" x="211.6" y="372.9" width="225.3" height="18.4"/>
+      <rect class="st3" x="211.6" y="372.9" width="225.3" height="18.4"/>
+    </g>
+    <g class="st65">
+      <rect class="st111" x="346.5" y="246.2" width="89.3" height="18.9"/>
+      <rect class="st11" x="346.5" y="246.2" width="89.3" height="18.9"/>
+    </g>
+    <g class="st62">
+      <rect class="st111" x="455.4" y="246.1" width="47.8" height="18.7"/>
+      <rect class="st11" x="455.4" y="246.1" width="47.8" height="18.7"/>
+    </g>
+    <g class="st66">
+      <rect class="st111" x="426" y="81.5" width="67.3" height="52.3"/>
+      <rect class="st11" x="426" y="81.5" width="67.3" height="52.3"/>
+    </g>
+    <g class="st64">
+      <rect class="st111" x="288.8" y="221.2" width="24.3" height="25.3"/>
+      <rect class="st11" x="288.8" y="221.2" width="24.3" height="25.3"/>
+    </g>
+    <g class="st69">
+      <rect class="st111" x="320" y="564.9" width="17.3" height="61"/>
+      <rect class="st4" x="320" y="564.9" width="17.3" height="61"/>
+    </g>
+    <polygon class="st39" points="396.8 435.4 396.8 414.8 415.7 396.1 343.8 396.1 343.8 435.2 396.8 435.4"/>
+    <rect class="st39" x="517.5" y="229.2" width="24.4" height="13.7"/>
+    <rect class="st39" x="288.6" y="395.8" width="24.4" height="13.7"/>
+    <rect class="st39" x="288" y="345.4" width="24.4" height="21.6"/>
+    <rect class="st37" x="245.6" y="357.6" width="7.5" height="9.5"/>
+    <rect class="st37" x="230.4" y="357.6" width="7.5" height="9.5"/>
+    <rect class="st39" x="345.1" y="518.6" width="17.7" height="17.1"/>
+    <rect class="st38" x="211.6" y="319.7" width="4.6" height="53.2"/>
+    <rect class="st36" x="233.1" y="302.7" width="4.6" height="38.5" transform="translate(557.3 86.6) rotate(90)"/>
+    <rect class="st39" x="283.3" y="515.5" width="6.8" height="54.5" transform="translate(829.4 256) rotate(90)"/>
+    <rect class="st39" x="363.1" y="433.8" width="15" height="52.7" transform="translate(830.7 89.6) rotate(90)"/>
+    <text class="st40" transform="translate(545.5 237.6)"><tspan x="0" y="0">CityArts</tspan></text>
+    <text class="st40" transform="translate(439 110)"><tspan x="0" y="0">Heritage Square</tspan></text>
+    <text class="st40" transform="translate(220.1 342.5)"><tspan x="0" y="0">Alley</tspan></text>
+    <text class="st42" transform="translate(255.5 361.5)"><tspan x="0" y="0">Window</tspan><tspan x="0" y="3.6">Shopping</tspan></text>
+    <text class="st40" transform="translate(353.6 462.2)"><tspan x="0" y="0">Open Garage</tspan></text>
+    <rect class="st39" x="364.1" y="417.6" width="12.8" height="52.7" transform="translate(814.5 73.4) rotate(90)"/>
+    <text class="st40" transform="translate(359.8 446)"><tspan x="0" y="0">Visit DTO</tspan></text>
+    <text class="st40" transform="translate(291.5 405.4)"><tspan x="0" y="0">Solita</tspan></text>
+    <text class="st41" transform="translate(291.3 357.7)"><tspan x="0" y="0">Walgreens</tspan></text>
+    <text class="st41" transform="translate(293.8 235.4)"><tspan x="0" y="0">AIR Lab</tspan></text>
+    <text class="st41" transform="translate(348.6 526)"><tspan x="0" y="0">Glass</tspan><tspan x="-.7" y="4.8">Space</tspan></text>
+    <text class="st42" transform="translate(271.8 543.5)"><tspan x="0" y="0">Long/Deep Garage</tspan></text>
+    <text class="st40" transform="translate(353 416.9)"><tspan x="0" y="0">Seaside Plaza</tspan></text>
+    <text class="st40" transform="translate(417.3 679.9)"><tspan x="0" y="0">Seneff North Lawn</tspan></text>
+    <text class="st40" transform="translate(281 508.7)"><tspan x="0" y="0">Duncan</tspan><tspan x="3.8" y="6.5">Park</tspan></text>
+    <text class="st42" transform="translate(198.1 365)"><tspan x="0" y="0">Bridge</tspan></text>
+    <g id="Layer_3">
+      <rect class="st30" x="197.1" y="369.5" width="10.1" height="26.1"/>
+    </g>
+    <rect class="st7" x="23.2" y="24.1" width="585" height="849.7"/>
+    <rect class="st31" x="41.1" y="119.1" width="127.7" height="64"/>
+    <rect class="st34" x="41.1" y="197.7" width="127.7" height="64"/>
+    <text class="st17" transform="translate(90.2 591.4)"><tspan x="0" y="0">COMMOTION AREA POTENTIALS</tspan></text>
+    <text class="st17" transform="translate(90.2 551.2)"><tspan x="0" y="0">PASSPORT STATION</tspan></text>
+    <g class="st70">
+      <text class="st19" transform="translate(81.3 140.3)"><tspan x="0" y="0">ROVING</tspan></text>
+    </g>
+    <g class="st58">
+      <text class="st19" transform="translate(70.6 219)"><tspan x="0" y="0">COMMOTION</tspan></text>
+    </g>
+    <path class="st10" d="M184.5,383.8c1-1,1-2.7,0-3.7"/>
+    <path class="st10" d="M185.7,385.3c1.8-1.8,1.8-4.8,0-6.7"/>
+    <path class="st10" d="M186.8,387.3c2.9-2.9,2.9-7.7,0-10.7"/>
+  </g>
+  <g id="Commotions">
+    <g>
+      <circle class="st45" cx="328.4" cy="382.7" r="16.8"/>
+      <circle class="st9" cx="328.4" cy="382.7" r="16.8" transform="translate(-121.5 154.8) rotate(-22.5)"/>
+    </g>
+    <g>
+      <circle class="st45" cx="513.3" cy="255" r="15.2"/>
+      <circle class="st8" cx="513.3" cy="255" r="15.2" transform="translate(165.9 710.8) rotate(-79.1)"/>
+    </g>
+    <g>
+      <circle class="st45" cx="301.7" cy="254.6" r="15.2"/>
+      <circle class="st8" cx="301.7" cy="254.6" r="15.2" transform="translate(-5.4 502.8) rotate(-79.1)"/>
+    </g>
+  </g>
+  <g id="Numbers">
+    <g>
+      <text class="st27" transform="translate(61.5 161.8) scale(1.2 1)"><tspan x="0" y="0">1</tspan></text>
+      <circle class="st115" cx="63.8" cy="159.2" r="5.6"/>
+      <text class="st28" transform="translate(61.5 161.8) scale(1.2 1)"><tspan x="0" y="0">1</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(402.8 258.2) scale(1.2 1)"><tspan x="0" y="0">2</tspan></text>
+      <circle class="st115" cx="405.1" cy="255.6" r="5.6"/>
+      <text class="st28" transform="translate(402.8 258.2) scale(1.2 1)"><tspan x="0" y="0">2</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(326.4 437.4) scale(1.2 1)"><tspan x="0" y="0">3</tspan></text>
+      <circle class="st115" cx="328.7" cy="434.8" r="5.6"/>
+      <text class="st28" transform="translate(326.4 437.4) scale(1.2 1)"><tspan x="0" y="0">3</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(75 161.7) scale(1.2 1)"><tspan x="0" y="0">4</tspan></text>
+      <circle class="st115" cx="77.3" cy="159.1" r="5.6"/>
+      <text class="st28" transform="translate(75 161.7) scale(1.2 1)"><tspan x="0" y="0">4</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(531.3 244.3) scale(1.2 1)"><tspan x="0" y="0">5</tspan></text>
+      <circle class="st115" cx="533.6" cy="241.7" r="5.6"/>
+      <text class="st28" transform="translate(531.3 244.3) scale(1.2 1)"><tspan x="0" y="0">5</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(304.6 546.3) scale(1.2 1)"><tspan x="0" y="0">6</tspan></text>
+      <circle class="st115" cx="307" cy="543.7" r="5.6"/>
+      <text class="st28" transform="translate(304.6 546.3) scale(1.2 1)"><tspan x="0" y="0">6</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(326.4 456) scale(1.2 1)"><tspan x="0" y="0">7</tspan></text>
+      <circle class="st115" cx="328.7" cy="453.4" r="5.6"/>
+      <text class="st28" transform="translate(326.4 456) scale(1.2 1)"><tspan x="0" y="0">7</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(523.9 299.8) scale(1.2 1)"><tspan x="0" y="0">8</tspan></text>
+      <circle class="st115" cx="526.2" cy="297.2" r="5.6"/>
+      <text class="st28" transform="translate(523.9 299.8) scale(1.2 1)"><tspan x="0" y="0">8</tspan></text>
+    </g>
+    <g>
+      <text class="st27" transform="translate(326.4 493.2) scale(1.2 1)"><tspan x="0" y="0">9</tspan></text>
+      <circle class="st115" cx="328.7" cy="490.6" r="5.6"/>
+      <text class="st28" transform="translate(326.4 493.2) scale(1.2 1)"><tspan x="0" y="0">9</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(511.6 189.5) scale(1.2 1)"><tspan x="0" y="0">10</tspan></text>
+      <circle class="st115" cx="515.3" cy="187.1" r="5.7"/>
+      <text class="st22" transform="translate(511.6 189.5) scale(1.2 1)"><tspan x="0" y="0">10</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(417.1 258) scale(1.2 1)"><tspan x="0" y="0">11</tspan></text>
+      <circle class="st115" cx="420.8" cy="255.6" r="5.7"/>
+      <text class="st22" transform="translate(417.1 258) scale(1.2 1)"><tspan x="0" y="0">11</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(297.7 225.7) scale(1.2 1)"><tspan x="0" y="0">12</tspan></text>
+      <circle class="st115" cx="301.4" cy="223.4" r="5.7"/>
+      <text class="st22" transform="translate(297.7 225.7) scale(1.2 1)"><tspan x="0" y="0">12</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(211.1 363.7) scale(1.2 1)"><tspan x="0" y="0">13</tspan></text>
+      <circle class="st115" cx="214.8" cy="361.4" r="5.7"/>
+      <text class="st22" transform="translate(211.1 363.7) scale(1.2 1)"><tspan x="0" y="0">13</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(480.9 680.4) scale(1.2 1)"><tspan x="0" y="0">14</tspan></text>
+      <circle class="st115" cx="484.6" cy="678.1" r="5.7"/>
+      <text class="st22" transform="translate(480.9 680.4) scale(1.2 1)"><tspan x="0" y="0">14</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(511.6 206.8) scale(1.2 1)"><tspan x="0" y="0">15</tspan></text>
+      <circle class="st115" cx="515.3" cy="204.4" r="5.7"/>
+      <text class="st22" transform="translate(511.6 206.8) scale(1.2 1)"><tspan x="0" y="0">15</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(522.5 328) scale(1.2 1)"><tspan x="0" y="0">16</tspan></text>
+      <circle class="st115" cx="526.2" cy="325.6" r="5.7"/>
+      <text class="st22" transform="translate(522.5 328) scale(1.2 1)"><tspan x="0" y="0">16</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(511.6 172.2) scale(1.2 1)"><tspan x="0" y="0">17</tspan></text>
+      <circle class="st115" cx="515.3" cy="169.8" r="5.7"/>
+      <text class="st22" transform="translate(511.6 172.2) scale(1.2 1)"><tspan x="0" y="0">17</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(296.6 336.7) scale(1.2 1)"><tspan x="0" y="0">18</tspan></text>
+      <circle class="st115" cx="300.3" cy="334.4" r="5.7"/>
+      <text class="st22" transform="translate(296.6 336.7) scale(1.2 1)"><tspan x="0" y="0">18</tspan></text>
+    </g>
+    <g>
+      <text class="st26" transform="translate(386.9 446.8) scale(1.2 1)"><tspan x="0" y="0">19</tspan></text>
+      <circle class="st115" cx="390.6" cy="444.5" r="5.7"/>
+      <text class="st22" transform="translate(386.9 446.8) scale(1.2 1)"><tspan x="0" y="0">19</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(325.2 182.6) scale(1.2 1)"><tspan x="0" y="0">20</tspan></text>
+      <circle class="st115" cx="329.2" cy="180.3" r="5.7"/>
+      <text class="st21" transform="translate(325.2 182.6) scale(1.2 1)"><tspan x="0" y="0">20</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(419.4 667.2) scale(1.2 1)"><tspan x="0" y="0">21</tspan></text>
+      <circle class="st115" cx="423.4" cy="664.9" r="5.7"/>
+      <text class="st21" transform="translate(419.4 667.2) scale(1.2 1)"><tspan x="0" y="0">21</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(56.1 240.2) scale(1.2 1)"><tspan x="0" y="0">22</tspan></text>
+      <circle class="st115" cx="60.1" cy="237.8" r="5.7"/>
+      <text class="st21" transform="translate(56.1 240.2) scale(1.2 1)"><tspan x="0" y="0">22</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(325.1 592.7) scale(1.2 1)"><tspan x="0" y="0">23</tspan></text>
+      <circle class="st115" cx="329" cy="590.3" r="5.7"/>
+      <text class="st21" transform="translate(325.1 592.7) scale(1.2 1)"><tspan x="0" y="0">23</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(448.2 96.1) scale(1.2 1)"><tspan x="0" y="0">24</tspan></text>
+      <circle class="st115" cx="452.2" cy="93.8" r="5.7"/>
+      <text class="st20" transform="translate(448.2 96.1) scale(1.2 1)"><tspan x="0" y="0">24</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(279 384.7) scale(1.2 1)"><tspan x="0" y="0">25</tspan></text>
+      <circle class="st115" cx="283" cy="382.4" r="5.7"/>
+      <text class="st20" transform="translate(279 384.7) scale(1.2 1)"><tspan x="0" y="0">25</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(324.6 617.3) scale(1.2 1)"><tspan x="0" y="0">26</tspan></text>
+      <circle class="st115" cx="328.6" cy="614.9" r="5.7"/>
+      <text class="st20" transform="translate(324.6 617.3) scale(1.2 1)"><tspan x="0" y="0">26</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(325.2 200.5) scale(1.2 1)"><tspan x="0" y="0">27</tspan></text>
+      <circle class="st115" cx="329.2" cy="198.2" r="5.7"/>
+      <text class="st20" transform="translate(325.2 200.5) scale(1.2 1)"><tspan x="0" y="0">27</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(341.6 555.3) scale(1.2 1)"><tspan x="0" y="0">28</tspan></text>
+      <circle class="st115" cx="345.6" cy="553" r="5.7"/>
+      <text class="st20" transform="translate(341.6 555.3) scale(1.2 1)"><tspan x="0" y="0">28</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(354 258) scale(1.2 1)"><tspan x="0" y="0">29</tspan></text>
+      <circle class="st115" cx="358" cy="255.6" r="5.7"/>
+      <text class="st20" transform="translate(354 258) scale(1.2 1)"><tspan x="0" y="0">29</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(229.8 358) scale(1.2 1)"><tspan x="0" y="0">30</tspan></text>
+      <circle class="st115" cx="233.8" cy="355.7" r="5.7"/>
+      <text class="st21" transform="translate(229.8 358) scale(1.2 1)"><tspan x="0" y="0">30</tspan></text>
+    </g>
+    <g>
+      <text class="st18" transform="translate(232.3 384.3) scale(1.2 1)"><tspan x="0" y="0">31A</tspan></text>
+      <circle class="st115" cx="237" cy="382.5" r="5.6"/>
+      <text class="st23" transform="translate(232.3 384.3) scale(1.2 1)"><tspan x="0" y="0">31A</tspan></text>
+    </g>
+    <g>
+      <text class="st18" transform="translate(369 257.5) scale(1.2 1)"><tspan x="0" y="0">31B</tspan></text>
+      <circle class="st115" cx="373.7" cy="255.8" r="5.6"/>
+      <text class="st23" transform="translate(369 257.5) scale(1.2 1)"><tspan x="0" y="0">31B</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(263.7 384.7) scale(1.2 1)"><tspan x="0" y="0">32</tspan></text>
+      <circle class="st115" cx="267.7" cy="382.4" r="5.7"/>
+      <text class="st21" transform="translate(263.7 384.7) scale(1.2 1)"><tspan x="0" y="0">32</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(383.2 428.4) scale(1.2 1)"><tspan x="0" y="0">33</tspan></text>
+      <circle class="st115" cx="387.2" cy="426" r="5.7"/>
+      <text class="st21" transform="translate(383.2 428.4) scale(1.2 1)"><tspan x="0" y="0">33</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(306.8 403.9) scale(1.2 1)"><tspan x="0" y="0">34</tspan></text>
+      <circle class="st115" cx="310.8" cy="401.5" r="5.7"/>
+      <text class="st21" transform="translate(306.8 403.9) scale(1.2 1)"><tspan x="0" y="0">34</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(245.3 358) scale(1.2 1)"><tspan x="0" y="0">36</tspan></text>
+      <circle class="st115" cx="249.2" cy="355.7" r="5.7"/>
+      <text class="st21" transform="translate(245.3 358) scale(1.2 1)"><tspan x="0" y="0">36</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(522.2 356.4) scale(1.2 1)"><tspan x="0" y="0">37</tspan></text>
+      <circle class="st115" cx="526.2" cy="354.1" r="5.7"/>
+      <text class="st21" transform="translate(522.2 356.4) scale(1.2 1)"><tspan x="0" y="0">37</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(289.8 347.1) scale(1.2 1)"><tspan x="0" y="0">38</tspan></text>
+      <circle class="st115" cx="293.8" cy="344.8" r="5.7"/>
+      <text class="st21" transform="translate(289.8 347.1) scale(1.2 1)"><tspan x="0" y="0">38</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(198.7 384.5) scale(1.2 1)"><tspan x="0" y="0">39</tspan></text>
+      <circle class="st115" cx="202.7" cy="382.2" r="5.7"/>
+      <text class="st21" transform="translate(198.7 384.5) scale(1.2 1)"><tspan x="0" y="0">39</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(420.7 384.6) scale(1.2 1)"><tspan x="0" y="0">40</tspan></text>
+      <circle class="st115" cx="424.7" cy="382.3" r="5.7"/>
+      <text class="st21" transform="translate(420.7 384.6) scale(1.2 1)"><tspan x="0" y="0">40</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(439.1 134.3) scale(1.2 1)"><tspan x="0" y="0">41</tspan></text>
+      <circle class="st115" cx="443.1" cy="131.9" r="5.7"/>
+      <text class="st21" transform="translate(439.1 134.3) scale(1.2 1)"><tspan x="0" y="0">41</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(87.7 161.5) scale(1.2 1)"><tspan x="0" y="0">42</tspan></text>
+      <circle class="st115" cx="91.7" cy="159.2" r="5.7"/>
+      <text class="st21" transform="translate(87.7 161.5) scale(1.2 1)"><tspan x="0" y="0">42</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(399.4 667.2) scale(1.2 1)"><tspan x="0" y="0">43</tspan></text>
+      <circle class="st115" cx="403.4" cy="664.9" r="5.7"/>
+      <text class="st21" transform="translate(399.4 667.2) scale(1.2 1)"><tspan x="0" y="0">43</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(294.3 384.7) scale(1.2 1)"><tspan x="0" y="0">44</tspan></text>
+      <circle class="st115" cx="298.3" cy="382.4" r="5.7"/>
+      <text class="st21" transform="translate(294.3 384.7) scale(1.2 1)"><tspan x="0" y="0">44</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(369 428.6) scale(1.2 1)"><tspan x="0" y="0">45</tspan></text>
+      <circle class="st115" cx="373" cy="426.3" r="5.7"/>
+      <text class="st21" transform="translate(369 428.6) scale(1.2 1)"><tspan x="0" y="0">45</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(101.2 161.5) scale(1.2 1)"><tspan x="0" y="0">47</tspan></text>
+      <circle class="st115" cx="105.2" cy="159.2" r="5.7"/>
+      <text class="st21" transform="translate(101.2 161.5) scale(1.2 1)"><tspan x="0" y="0">47</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(474.6 258.3) scale(1.2 1)"><tspan x="0" y="0">48</tspan></text>
+      <circle class="st115" cx="478.5" cy="255.9" r="5.7"/>
+      <text class="st21" transform="translate(474.6 258.3) scale(1.2 1)"><tspan x="0" y="0">48</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(248.4 384.7) scale(1.2 1)"><tspan x="0" y="0">49</tspan></text>
+      <circle class="st115" cx="252.3" cy="382.4" r="5.7"/>
+      <text class="st21" transform="translate(248.4 384.7) scale(1.2 1)"><tspan x="0" y="0">49</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(511.3 224.1) scale(1.2 1)"><tspan x="0" y="0">50</tspan></text>
+      <circle class="st115" cx="515.3" cy="221.7" r="5.7"/>
+      <text class="st21" transform="translate(511.3 224.1) scale(1.2 1)"><tspan x="0" y="0">50</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(377.3 384.6) scale(1.2 1)"><tspan x="0" y="0">51</tspan></text>
+      <circle class="st115" cx="381.3" cy="382.3" r="5.7"/>
+      <text class="st21" transform="translate(377.3 384.6) scale(1.2 1)"><tspan x="0" y="0">51</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(342.8 463.2) scale(1.2 1)"><tspan x="0" y="0">52</tspan></text>
+      <circle class="st115" cx="346.8" cy="460.9" r="5.7"/>
+      <text class="st21" transform="translate(342.8 463.2) scale(1.2 1)"><tspan x="0" y="0">52</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(302.5 347.1) scale(1.2 1)"><tspan x="0" y="0">53</tspan></text>
+      <circle class="st115" cx="306.5" cy="344.8" r="5.7"/>
+      <text class="st20" transform="translate(302.5 347.1) scale(1.2 1)"><tspan x="0" y="0">53</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(70.4 240.1) scale(1.2 1)"><tspan x="0" y="0">54</tspan></text>
+      <circle class="st115" cx="74.4" cy="237.7" r="5.7"/>
+      <text class="st20" transform="translate(70.4 240.1) scale(1.2 1)"><tspan x="0" y="0">54</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(325.2 218.4) scale(1.2 1)"><tspan x="0" y="0">55</tspan></text>
+      <circle class="st115" cx="329.2" cy="216.1" r="5.7"/>
+      <text class="st20" transform="translate(325.2 218.4) scale(1.2 1)"><tspan x="0" y="0">55</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(324.8 511.5) scale(1.2 1)"><tspan x="0" y="0">56</tspan></text>
+      <circle class="st115" cx="328.7" cy="509.2" r="5.7"/>
+      <text class="st20" transform="translate(324.8 511.5) scale(1.2 1)"><tspan x="0" y="0">56</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(399.5 384.6) scale(1.2 1)"><tspan x="0" y="0">57</tspan></text>
+      <circle class="st115" cx="403.5" cy="382.3" r="5.7"/>
+      <text class="st20" transform="translate(399.5 384.6) scale(1.2 1)"><tspan x="0" y="0">57</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(385.4 258) scale(1.2 1)"><tspan x="0" y="0">58</tspan></text>
+      <circle class="st115" cx="389.4" cy="255.6" r="5.7"/>
+      <text class="st20" transform="translate(385.4 258) scale(1.2 1)"><tspan x="0" y="0">58</tspan></text>
+    </g>
+    <g>
+      <text class="st24" transform="translate(354.2 384.6) scale(1.2 1)"><tspan x="0" y="0">59</tspan></text>
+      <circle class="st115" cx="358.1" cy="382.3" r="5.7"/>
+      <text class="st20" transform="translate(354.2 384.6) scale(1.2 1)"><tspan x="0" y="0">59</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(324.8 474.3) scale(1.2 1)"><tspan x="0" y="0">60</tspan></text>
+      <circle class="st115" cx="328.7" cy="472" r="5.7"/>
+      <text class="st21" transform="translate(324.8 474.3) scale(1.2 1)"><tspan x="0" y="0">60</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(522.2 342.2) scale(1.2 1)"><tspan x="0" y="0">61</tspan></text>
+      <circle class="st115" cx="526.2" cy="339.8" r="5.7"/>
+      <text class="st21" transform="translate(522.2 342.2) scale(1.2 1)"><tspan x="0" y="0">61</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(522.2 313.7) scale(1.2 1)"><tspan x="0" y="0">62</tspan></text>
+      <circle class="st115" cx="526.2" cy="311.4" r="5.7"/>
+      <text class="st21" transform="translate(522.2 313.7) scale(1.2 1)"><tspan x="0" y="0">62</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(368.4 662.5) scale(1.2 1)"><tspan x="0" y="0">63</tspan></text>
+      <circle class="st115" cx="372.4" cy="660.2" r="5.7"/>
+      <text class="st21" transform="translate(368.4 662.5) scale(1.2 1)"><tspan x="0" y="0">63</tspan></text>
+    </g>
+    <g>
+      <text class="st25" transform="translate(114.7 161.6) scale(1.2 1)"><tspan x="0" y="0">64</tspan></text>
+      <circle class="st115" cx="118.6" cy="159.3" r="5.7"/>
+      <text class="st21" transform="translate(114.7 161.6) scale(1.2 1)"><tspan x="0" y="0">64</tspan></text>
+    </g>
+  </g>
+  <g id="Info_Booths">
+    <g class="st57">
+      <path class="st116" d="M70.8,663.6c4.4,4.3,4.4,11.1,0,15.4-4.4,4.3-11.5,4.3-15.8,0-4.4-4.3-4.4-11.1,0-15.4,4.4-4.3,11.5-4.3,15.8,0Z"/>
+      <path class="st6" d="M70.8,663.6c4.4,4.3,4.4,11.1,0,15.4-4.4,4.3-11.5,4.3-15.8,0-4.4-4.3-4.4-11.1,0-15.4,4.4-4.3,11.5-4.3,15.8,0Z"/>
+    </g>
+    <g class="st59">
+      <path class="st116" d="M332.5,549.8c1.9,1.9,1.9,5.1,0,7-1.9,1.9-5.1,1.9-7,0-1.9-1.9-1.9-5.1,0-7,1.9-1.9,5.1-1.9,7,0Z"/>
+      <ellipse class="st1" cx="329" cy="553.3" rx="5" ry="5"/>
+    </g>
+    <g class="st60">
+      <path class="st116" d="M332.4,252c2.1,2.1,2.1,5.6,0,7.7-2.1,2.1-5.5,2.1-7.6,0-2.1-2.1-2.1-5.6,0-7.7,2.1-2.1,5.5-2.1,7.6,0Z"/>
+      <path class="st5" d="M332.4,252c2.1,2.1,2.1,5.6,0,7.7-2.1,2.1-5.5,2.1-7.6,0-2.1-2.1-2.1-5.6,0-7.7,2.1-2.1,5.5-2.1,7.6,0Z"/>
+    </g>
+    <polygon class="st35" points="63.9 530.3 67.1 540.3 77.6 540.3 69.1 546.5 72.4 556.5 63.9 550.3 55.4 556.5 58.6 546.5 50.1 540.3 60.6 540.3 63.9 530.3"/>
+    <polygon class="st32" points="486.1 122.6 487.2 126 490.8 126 487.9 128.1 489 131.6 486.1 129.5 483.2 131.6 484.3 128.1 481.4 126 485 126 486.1 122.6"/>
+    <polygon class="st32" points="524.6 363 525.7 366.4 529.4 366.4 526.4 368.5 527.5 372 524.6 369.8 521.7 372 522.8 368.5 519.9 366.4 523.5 366.4 524.6 363"/>
+    <polygon class="st32" points="335 537.6 336.1 541.1 339.8 541.1 336.8 543.2 337.9 546.7 335 544.5 332.1 546.7 333.2 543.2 330.3 541.1 333.9 541.1 335 537.6"/>
+    <polygon class="st32" points="223.4 377.3 224.6 380.7 228.2 380.7 225.2 382.8 226.4 386.3 223.4 384.1 220.5 386.3 221.6 382.8 218.7 380.7 222.3 380.7 223.4 377.3"/>
+    <polygon class="st32" points="329 158.5 330.1 162 333.8 162 330.8 164.1 332 167.5 329 165.4 326.1 167.5 327.2 164.1 324.3 162 327.9 162 329 158.5"/>
+  </g>
+</svg>
+</div>
+<div id="tip" role="tooltip"></div>
+</div>
+<script>
+const NAMES = {"1": "The Joy of Being a Beginner - Juggling", "2": "Art World Academy - Live painting - Chalk", "3": "Artist In Love - Here & Now", "4": "Ashley Ann Capogreco - Walking Art", "5": "Assemblage House Vol. 2", "6": "Atom Jar - PORTAL", "7": "Auger - Between Us", "8": "Bananakin - Thin Air Sculpting", "9": "Brain Bros Productions - Free 2 Speak!", "10": "Catelyn Richard Photography - “Take One”", "11": "Classical Karaoke with CFVA", "12": "CHKN+BEER", "13": "Color My Palette Designs - Positive and Negative paint by numbers", "14": "The Queen’s Croquet", "15": "Jump Into Joy", "16": "Danielle DeGuglimo - Life Drawing", "17": "Dinosaurs Will Always Be Awesome - CANVASaurus", "18": "TEJIDO", "19": "Esoteric Photo + Design - The Body Is A Masterpiece", "20": "Florida Comedy Collective Time Machine", "21": "Flutter Fitness Studio - Metamorphosis - An Aerial Immersive Experience", "22": "Francisco Gabriel el charro mexicano", "23": "Graffiti Wall 4 Rent", "24": "Heritage and Hope Inc - LANTERN LOUNGE: Under One Moon", "25": "Help Hops Make a Comic Strip", "26": "Interstruct Micro-Rave", "27": "JJ the Artist - Mural Madness", "28": "Joyce Lemos Aerial Arts - Suspended Secrets", "29": "JulesKBee Entertainment - Monarch Reverie", "30": "Nick Comis Illusionist - Killer Carnival", "31A": "Psychics For Hire", "31B": "Voltaire the Omniscient", "32": "Orlando Aerial Arts | Suspended Artistry - DREAMS", "33": "Orlando Contra Dance", "34": "Orlando House Party - VINYL SOCIAL", "35": "Paulaidan Minerva / Pabloadan - Sponsored work of your choice!", "36": "Quantum Leap Productions - Jukebox", "37": "REAL LIFE EDUCATION - With Hope in Mind", "38": "The Bits & Bots Human Guided Robot Academy", "39": "Saucer Supper Club", "40": "Shinto Rock Shrine", "41": "SHOWFAR Productions - Crystal Quest", "42": "Showtime Balloon Co. - The Balloon Troupe", "43": "Space Station Studio - Celestial Bloom", "44": "Spatial Stories - Time Stretched Thin", "45": "Strike Magazine - The Art of Noticing", "46": "Synek One Art - Synek’s House of Paint", "47": "BrightBikes BoomBike", "48": "Orlando Shine Portal Party", "49": "Tomas Villarreal - Cozy Glitch", "50": "Truman Adams - 3D Swans", "51": "XMOSSART - BEAUTIFUL: The Wild Around & Within Us", "52": "Zach Van Dyke - Good Grief: A Shared Experience", "53": "Randall Paints - Meet the Four Friends of Crescent Hollow", "54": "Farenheit Foxes", "55": "Veronika Rose - Shine on Orlando: a celestial photo op experience", "56": "Love on Canvas - The Things we carry", "57": "The OtherVRse: Interdimensional World’s Fair", "58": "PerspectivHouse - Carry Forward", "59": "Halsi", "60": "Orlando Science Center", "61": "Chris Belt - ANSWERS", "62": "Nathan Selikoff - CONNECTIONS", "63": "AH Heart Install", "64": "Parade of Imagination (IMMERSE activation)", "65": "Underground Public House & Stigma Tattoo Bar"};
+const AREAS = {
+  'rgb(254, 174, 0)': 'Installations & Street Performances',
+  'rgb(0, 118, 186)': 'Stages',
+  'rgb(255, 66, 161)': 'Food Court',
+  'rgb(110, 33, 232)': 'Commotion Area Potentials',
+  'rgb(181, 23, 0)': 'Dinner Experience',
+  'rgb(29, 177, 0)': 'Market',
+  'rgb(255, 240, 86)': 'Info Booths',
+  'rgb(27, 229, 239)': 'Passport Station',
+  'rgb(188, 188, 188)': 'Roving',
+  'rgb(174, 119, 247)': 'Commotion'
+};
+const svg = document.getElementById('map'), wrap = document.getElementById('wrap'),
+      vp = document.getElementById('vp'), tip = document.getElementById('tip');
+const NS = 'http://www.w3.org/2000/svg';
+
+// Bounding box of any element in map (viewBox) units
+function svgBox(el) {
+  const r = el.getBoundingClientRect(), inv = svg.getScreenCTM().inverse();
+  const p1 = new DOMPoint(r.left, r.top).matrixTransform(inv), p2 = new DOMPoint(r.right, r.bottom).matrixTransform(inv);
+  return { x0: Math.min(p1.x, p2.x), y0: Math.min(p1.y, p2.y), x1: Math.max(p1.x, p2.x), y1: Math.max(p1.y, p2.y) };
+}
+
+// The key in the bottom-left corner (found by its text) is left alone
+const textEls = [...svg.querySelectorAll('text')];
+const findText = s => textEls.find(t => t.textContent.trim() === s);
+const legendTitle = findText('PASSPORT STATION'), legendWide = findText('COMMOTION AREA POTENTIALS');
+let legend = null;
+if (legendTitle && legendWide) {
+  const a = svgBox(legendTitle), b = svgBox(legendWide);
+  legend = { x1: Math.max(a.x1, b.x1) + 4, y0: a.y0 - 12 };
+}
+const inLegend = bb => legend && (bb.x0 + bb.x1) / 2 < legend.x1 && (bb.y0 + bb.y1) / 2 >= legend.y0;
+
+// 1) Colored areas from the key
+const features = [];
+svg.querySelectorAll('rect,polygon,circle,path,ellipse').forEach(e => {
+  if (e.closest('defs,clipPath,mask')) return;
+  const fill = getComputedStyle(e).fill, label = AREAS[fill];
+  if (!label) return;
+  const bb = svgBox(e);
+  if (inLegend(bb)) return;
+  e.classList.add('area'); e.dataset.label = label; e.dataset.color = fill;
+  if (label === 'Passport Station' || label === 'Info Booths') {
+    const cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+    const h = document.createElementNS(NS, 'circle');
+    h.setAttribute('cx', cx); h.setAttribute('cy', cy); h.setAttribute('r', 6.5);
+    h.setAttribute('class', 'area helper'); h.dataset.label = label; h.dataset.color = fill;
+    svg.appendChild(h);
+    features.push({ x: cx, y: cy, r: 5 });
+  }
+});
+
+// 2) Numbered markers
+const markers = [];
+const done = new Set();
+textEls.forEach(t => {
+  const label = t.textContent.trim();
+  if (!/^\d{1,2}[AB]?$/.test(label) || !NAMES[label] || done.has(label)) return;
+  const m = (t.getAttribute('transform') || '').match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)(?:\s*scale\(([-\d.]+)(?:[ ,]+([-\d.]+))?\))?/);
+  if (!m) return;
+  done.add(label);
+  const bb = t.getBBox(), sx = parseFloat(m[3] || 1), sy = parseFloat(m[4] || m[3] || 1);
+  const x = parseFloat(m[1]) + (bb.x + bb.width / 2) * sx, y = parseFloat(m[2]) + (bb.y + bb.height / 2) * sy;
+  markers.push({ id: label, x, y });
+});
+
+// 3) Name labels with leader lines (positions are pre-computed so nothing collides)
+const FONT = 5.6, LH = 6.7, PADX = 2.1, PADY = 1.6, MAXW = 56, MARK_R = 7.5;
+const PRELAYOUT = [{"id": "1", "lines": ["The Joy of Being a", "Beginner - Juggling"], "x0": 29.75, "y0": 183.06, "w": 52.4, "h": 15.6, "ax": 65.97, "ay": 183.06}, {"id": "2", "lines": ["Art World Academy -", "Live painting - Chalk"], "x0": 391.24, "y0": 229.14, "w": 55.39, "h": 15.6, "ax": 405.78, "ay": 244.74}, {"id": "3", "lines": ["Artist In Love", "- Here & Now"], "x0": 375.2, "y0": 468.39, "w": 37.77, "h": 15.6, "ax": 375.2, "ay": 471.39}, {"id": "4", "lines": ["Ashley Ann", "Capogreco -", "Walking Art"], "x0": 47.09, "y0": 96.32, "w": 34.99, "h": 22.3, "ax": 77.08, "ay": 118.62}, {"id": "5", "lines": ["Assemblage", "House Vol. 2"], "x0": 529.04, "y0": 254.45, "w": 35.93, "h": 15.6, "ax": 534.47, "ay": 254.45}, {"id": "6", "lines": ["Atom Jar - PORTAL"], "x0": 212.42, "y0": 519.2, "w": 53.42, "h": 8.9, "ax": 265.85, "ay": 524.15}, {"id": "7", "lines": ["Auger - Between Us"], "x0": 263.5, "y0": 446.78, "w": 54.26, "h": 8.9, "ax": 317.76, "ay": 452.26}, {"id": "8", "lines": ["Bananakin - Thin", "Air Sculpting"], "x0": 538.38, "y0": 279.98, "w": 46.4, "h": 15.6, "ax": 538.38, "ay": 292.58}, {"id": "9", "lines": ["Brain Bros", "Productions -", "Free 2 Speak!"], "x0": 229.61, "y0": 460.81, "w": 39.34, "h": 22.3, "ax": 268.95, "ay": 480.11}, {"id": "10", "lines": ["Catelyn Richard", "Photography -", "\u201cTake One\u201d"], "x0": 528.1, "y0": 169.58, "w": 44, "h": 22.3, "ax": 528.1, "ay": 186.24}, {"id": "11", "lines": ["Classical Karaoke", "with CFVA"], "x0": 387.86, "y0": 267.9, "w": 48.97, "h": 15.6, "ax": 421.18, "ay": 267.9}, {"id": "12", "lines": ["CHKN+BEER"], "x0": 249.63, "y0": 222.1, "w": 38.56, "h": 8.9, "ax": 288.19, "ay": 225.13}, {"id": "13", "lines": ["Color My Palette", "Designs - Positive", "and Negative", "paint by numbers"], "x0": 100.45, "y0": 336.75, "w": 48.97, "h": 29, "ax": 149.43, "ay": 355.5}, {"id": "14", "lines": ["The Queen\u2019s Croquet"], "x0": 499.54, "y0": 679.22, "w": 57.58, "h": 8.9, "ax": 499.54, "ay": 683.14}, {"id": "15", "lines": ["Jump Into Joy"], "x0": 527.41, "y0": 199.4, "w": 39.03, "h": 8.9, "ax": 527.41, "ay": 205.22}, {"id": "16", "lines": ["Danielle DeGuglimo", "- Life Drawing"], "x0": 538.19, "y0": 322.46, "w": 53.95, "h": 15.6, "ax": 538.19, "ay": 325.46}, {"id": "17", "lines": ["Dinosaurs Will", "Always Be Awesome", "- CANVASaurus"], "x0": 524.25, "y0": 118.61, "w": 56.03, "h": 22.3, "ax": 529.25, "ay": 140.91}, {"id": "18", "lines": ["TEJIDO"], "x0": 297.63, "y0": 315.19, "w": 24.09, "h": 8.9, "ax": 303.73, "ay": 324.09}, {"id": "19", "lines": ["Esoteric Photo +", "Design - The Body", "Is A Masterpiece"], "x0": 403.85, "y0": 439.28, "w": 50.43, "h": 22.3, "ax": 403.85, "ay": 446.72}, {"id": "20", "lines": ["Florida Comedy", "Collective Time", "Machine"], "x0": 273.67, "y0": 160.08, "w": 43.68, "h": 22.3, "ax": 317.35, "ay": 179.38}, {"id": "21", "lines": ["Flutter Fitness Studio", "- Metamorphosis - An", "Aerial Immersive", "Experience"], "x0": 412.82, "y0": 701.14, "w": 57.36, "h": 29, "ax": 425.94, "ay": 701.14}, {"id": "22", "lines": ["Francisco Gabriel", "el charro mexicano"], "x0": 27.16, "y0": 263.55, "w": 51.45, "h": 15.6, "ax": 69.24, "ay": 263.55}, {"id": "23", "lines": ["Graffiti Wall 4 Rent"], "x0": 342.22, "y0": 593, "w": 50.83, "h": 8.9, "ax": 342.22, "ay": 598.43}, {"id": "24", "lines": ["Heritage and Hope", "Inc - LANTERN", "LOUNGE: Under", "One Moon"], "x0": 412.98, "y0": 50.75, "w": 51.16, "h": 29, "ax": 449.15, "ay": 79.75}, {"id": "25", "lines": ["Help Hops Make", "a Comic Strip"], "x0": 237.8, "y0": 325.29, "w": 45.56, "h": 15.6, "ax": 276.53, "ay": 340.89}, {"id": "26", "lines": ["Interstruct Micro-Rave"], "x0": 341.2, "y0": 612.78, "w": 59.22, "h": 8.9, "ax": 341.2, "ay": 616.36}, {"id": "27", "lines": ["JJ the Artist -", "Mural Madness"], "x0": 343.28, "y0": 206.08, "w": 42.44, "h": 15.6, "ax": 343.28, "ay": 209.48}, {"id": "28", "lines": ["Joyce Lemos Aerial", "Arts - Suspended", "Secrets"], "x0": 342.62, "y0": 565.67, "w": 52.71, "h": 22.3, "ax": 347.62, "ay": 565.67}, {"id": "29", "lines": ["JulesKBee", "Entertainment -", "Monarch Reverie"], "x0": 225.07, "y0": 264.53, "w": 46.8, "h": 22.3, "ax": 271.87, "ay": 272.24}, {"id": "30", "lines": ["Nick Comis Illusionist", "- Killer Carnival"], "x0": 155.3, "y0": 335.66, "w": 57.05, "h": 15.6, "ax": 212.35, "ay": 345.86}, {"id": "31A", "lines": ["Psychics For Hire"], "x0": 191.49, "y0": 395.6, "w": 48.02, "h": 8.9, "ax": 233.94, "ay": 395.6}, {"id": "31B", "lines": ["Voltaire the", "Omniscient"], "x0": 345.63, "y0": 267.93, "w": 32.19, "h": 15.6, "ax": 372.78, "ay": 267.93}, {"id": "32", "lines": ["Orlando Aerial Arts", "| Suspended", "Artistry - DREAMS"], "x0": 205.67, "y0": 430.54, "w": 50.83, "h": 22.3, "ax": 251.5, "ay": 430.54}, {"id": "33", "lines": ["Orlando Contra Dance"], "x0": 399.73, "y0": 422.37, "w": 60.17, "h": 8.9, "ax": 399.73, "ay": 427.71}, {"id": "34", "lines": ["Orlando House Party", "- VINYL SOCIAL"], "x0": 262.55, "y0": 413.69, "w": 56.44, "h": 15.6, "ax": 313.99, "ay": 413.69}, {"id": "36", "lines": ["Quantum Leap", "Productions - Jukebox"], "x0": 150.92, "y0": 314.91, "w": 59.54, "h": 15.6, "ax": 210.45, "ay": 326.56}, {"id": "37", "lines": ["REAL LIFE", "EDUCATION -", "With Hope in Mind"], "x0": 454.7, "y0": 330.24, "w": 49.9, "h": 22.3, "ax": 504.6, "ay": 346.42}, {"id": "38", "lines": ["The Bits & Bots", "Human Guided", "Robot Academy"], "x0": 277.23, "y0": 286.16, "w": 43.7, "h": 22.3, "ax": 282.23, "ay": 308.46}, {"id": "39", "lines": ["Saucer Supper Club"], "x0": 106.84, "y0": 389.7, "w": 54.58, "h": 8.9, "ax": 161.42, "ay": 393.1}, {"id": "40", "lines": ["Shinto Rock Shrine"], "x0": 451.37, "y0": 364.29, "w": 52.09, "h": 8.9, "ax": 451.37, "ay": 369.25}, {"id": "41", "lines": ["SHOWFAR", "Productions -", "Crystal Quest"], "x0": 399.01, "y0": 151.6, "w": 38.09, "h": 22.3, "ax": 432.1, "ay": 151.6}, {"id": "42", "lines": ["Showtime Balloon Co.", "- The Balloon Troupe"], "x0": 92.13, "y0": 102.84, "w": 59.24, "h": 15.6, "ax": 97.13, "ay": 118.44}, {"id": "43", "lines": ["Space Station Studio", "- Celestial Bloom"], "x0": 409.1, "y0": 599.54, "w": 56.44, "h": 15.6, "ax": 414.1, "ay": 615.14}, {"id": "44", "lines": ["Spatial Stories -", "Time Stretched Thin"], "x0": 335.02, "y0": 340.11, "w": 54.25, "h": 15.6, "ax": 335.02, "ay": 352.71}, {"id": "45", "lines": ["Strike Magazine -", "The Art of Noticing"], "x0": 329.59, "y0": 395.38, "w": 50.21, "h": 15.6, "ax": 374.8, "ay": 410.98}, {"id": "47", "lines": ["BrightBikes BoomBike"], "x0": 91.45, "y0": 183.16, "w": 59.54, "h": 8.9, "ax": 104.59, "ay": 183.16}, {"id": "48", "lines": ["Orlando Shine", "Portal Party"], "x0": 457.27, "y0": 267.92, "w": 39.96, "h": 15.6, "ax": 481.69, "ay": 267.92}, {"id": "49", "lines": ["Tomas Villarreal", "- Cozy Glitch"], "x0": 205.4, "y0": 409.69, "w": 43.89, "h": 15.6, "ax": 244.29, "ay": 409.69}, {"id": "50", "lines": ["Truman Adams", "- 3D Swans"], "x0": 461.53, "y0": 226.72, "w": 41.92, "h": 15.6, "ax": 503.45, "ay": 229.89}, {"id": "51", "lines": ["XMOSSART -", "BEAUTIFUL: The Wild", "Around & Within Us"], "x0": 413.21, "y0": 394.4, "w": 60.05, "h": 22.3, "ax": 413.21, "ay": 397.4}, {"id": "52", "lines": ["Zach Van Dyke -", "Good Grief: A", "Shared Experience"], "x0": 342.15, "y0": 489.49, "w": 51.78, "h": 22.3, "ax": 347.15, "ay": 489.49}, {"id": "53", "lines": ["Randall Paints - Meet", "the Four Friends of", "Crescent Hollow"], "x0": 361.34, "y0": 305.59, "w": 57.68, "h": 22.3, "ax": 361.34, "ay": 324.89}, {"id": "54", "lines": ["Farenheit Foxes"], "x0": 88.39, "y0": 263.55, "w": 44.62, "h": 8.9, "ax": 93.39, "ay": 263.55}, {"id": "55", "lines": ["Veronika Rose - Shine", "on Orlando: a celestial", "photo op experience"], "x0": 258.66, "y0": 190.2, "w": 59.86, "h": 22.3, "ax": 318.52, "ay": 209.5}, {"id": "56", "lines": ["Love on Canvas -", "The Things we carry"], "x0": 211.81, "y0": 495.4, "w": 54.77, "h": 15.6, "ax": 266.58, "ay": 498.4}, {"id": "57", "lines": ["The OtherVRse:", "Interdimensional", "World\u2019s Fair"], "x0": 395.34, "y0": 333.49, "w": 45.24, "h": 22.3, "ax": 408.13, "ay": 355.79}, {"id": "58", "lines": ["PerspectivHouse", "- Carry Forward"], "x0": 339.73, "y0": 227.38, "w": 46.48, "h": 15.6, "ax": 381.21, "ay": 242.98}, {"id": "59", "lines": ["Halsi"], "x0": 345.05, "y0": 362.45, "w": 16.64, "h": 8.9, "ax": 355.87, "ay": 371.35}, {"id": "60", "lines": ["Orlando", "Science Center"], "x0": 275.66, "y0": 460.9, "w": 42.44, "h": 15.6, "ax": 318.1, "ay": 473.5}, {"id": "61", "lines": ["Chris Belt -", "ANSWERS"], "x0": 538.46, "y0": 343.49, "w": 32.48, "h": 15.6, "ax": 538.46, "ay": 346.58}, {"id": "62", "lines": ["Nathan Selikoff -", "CONNECTIONS"], "x0": 538.63, "y0": 300.92, "w": 45.53, "h": 15.6, "ax": 538.63, "ay": 305.52}, {"id": "63", "lines": ["AH Heart Install"], "x0": 305.1, "y0": 670.88, "w": 43.37, "h": 8.9, "ax": 348.47, "ay": 674.48}, {"id": "64", "lines": ["Parade of Imagination", "(IMMERSE activation)"], "x0": 169.2, "y0": 160.33, "w": 59.22, "h": 15.6, "ax": 169.2, "ay": 166.02}];
+const frameEl = [...svg.querySelectorAll('rect')].filter(r => !r.closest('defs,clipPath,mask') && getComputedStyle(r).fill === 'none' && getComputedStyle(r).stroke !== 'none')
+  .sort((a, b) => b.getBBox().width * b.getBBox().height - a.getBBox().width * a.getBBox().height)[0];
+const fb = frameEl ? frameEl.getBBox() : svg.viewBox.baseVal;
+const FRAME = { x0: fb.x + 3, y0: fb.y + 3, x1: fb.x + fb.width - 3, y1: fb.y + fb.height - 3 };
+let placed = [];   // {id, lines, x0, y0, w, h, ax, ay}
+
+if (PRELAYOUT) {
+  placed = PRELAYOUT;
+} else {
+  // Development mode: search for a good layout (used once, offline; the result is then stored in the page)
+  const CFG = window.__CFG || { steps: 90000, restarts: 1 };
+  const meas = document.createElementNS(NS, 'text');
+  meas.setAttribute('style', 'font-family:Arial,Helvetica,sans-serif;font-size:' + FONT + 'px;visibility:hidden');
+  svg.appendChild(meas);
+  const wcache = {};
+  const tw = s => { if (wcache[s] == null) { meas.textContent = s; wcache[s] = meas.getComputedTextLength(); } return wcache[s]; };
+  const wrapText = text => {
+    const words = text.split(' ');
+    const greedy = W => { const L = []; let cur = ''; for (const w of words) { const t2 = cur ? cur + ' ' + w : w; if (cur && tw(t2) > W) { L.push(cur); cur = w; } else cur = t2; } L.push(cur); return L; };
+    const g = greedy(MAXW);
+    let lo = Math.max(...words.map(tw)), hi = MAXW;
+    while (hi - lo > 0.5) { const mid = (lo + hi) / 2; if (greedy(mid).length === g.length) hi = mid; else lo = mid; }
+    return greedy(hi + 0.3);
+  };
+  const labels = markers.map(m => {
+    const lines = wrapText(NAMES[m.id]);
+    return { m, lines, w: Math.max(...lines.map(tw)) + PADX * 2, h: lines.length * LH + PADY * 2 - 1, th: 0, d: 14, sh: 0 };
+  });
+  const obst = [];
+  textEls.forEach(t => {
+    const s = t.textContent.trim();
+    if (!s || (/^\d{1,2}[AB]?$/.test(s) && NAMES[s])) return;
+    const b = svgBox(t); obst.push([b.x0 - 1, b.y0 - 1, b.x1 + 1, b.y1 + 1, 1]);
+  });
+  if (legend) obst.push([FRAME.x0, legend.y0, legend.x1, FRAME.y1, 3]);
+  function boxOf(L) {
+    const { m } = L, c = Math.cos(L.th), s = Math.sin(L.th);
+    const px = m.x + c * L.d, py = m.y + s * L.d;
+    if (Math.abs(c) >= Math.abs(s)) {
+      const y0 = py - L.h / 2 + L.sh * (L.h / 2 - 3), x0 = c > 0 ? px : px - L.w;
+      return { x0, y0, x1: x0 + L.w, y1: y0 + L.h, ax: c > 0 ? x0 : x0 + L.w, ay: Math.min(Math.max(py, y0 + 3), y0 + L.h - 3) };
+    }
+    const x0 = px - L.w / 2 + L.sh * (L.w / 2 - 5), y0 = s > 0 ? py : py - L.h;
+    return { x0, y0, x1: x0 + L.w, y1: y0 + L.h, ax: Math.min(Math.max(px, x0 + 5), x0 + L.w - 5), ay: s > 0 ? y0 : y0 + L.h };
+  }
+  const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const rectCircle = (b, cx, cy, r) => { const x = Math.max(b.x0, Math.min(cx, b.x1)), y = Math.max(b.y0, Math.min(cy, b.y1)); return (x - cx) ** 2 + (y - cy) ** 2 < r * r; };
+  const segSeg = (a, b, c, d) => {
+    const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  };
+  const segRect = (a, b, r) => {
+    if (Math.max(a.x, b.x) < r.x0 || Math.min(a.x, b.x) > r.x1 || Math.max(a.y, b.y) < r.y0 || Math.min(a.y, b.y) > r.y1) return false;
+    const inside = p => p.x > r.x0 && p.x < r.x1 && p.y > r.y0 && p.y < r.y1;
+    if (inside(a) || inside(b)) return true;
+    const A = { x: r.x0, y: r.y0 }, B = { x: r.x1, y: r.y0 }, C = { x: r.x1, y: r.y1 }, D = { x: r.x0, y: r.y1 };
+    return segSeg(a, b, A, B) || segSeg(a, b, B, C) || segSeg(a, b, C, D) || segSeg(a, b, D, A);
+  };
+  const distSeg = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  };
+  const geo = labels.map(boxOf);
+  const INK = window.__INK || null;   // darkness grid (cell = 2 map units) so labels prefer blank space
+  const IW = INK ? INK.w : 0, IH = INK ? INK.h : 0;
+  let sat = null;
+  if (INK) { sat = new Float64Array((IW + 1) * (IH + 1)); for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++) sat[(y + 1) * (IW + 1) + x + 1] = INK.v[y * IW + x] + sat[y * (IW + 1) + x + 1] + sat[(y + 1) * (IW + 1) + x] - sat[y * (IW + 1) + x]; }
+  const inkIn = g => { if (!sat) return 0; const cx = v => Math.max(0, Math.min(IW, Math.round(v / 2))), cy = v => Math.max(0, Math.min(IH, Math.round(v / 2))); const x0 = cx(g.x0), x1 = cx(g.x1), y0 = cy(g.y0), y1 = cy(g.y1); return (sat[y1 * (IW + 1) + x1] - sat[y0 * (IW + 1) + x1] - sat[y1 * (IW + 1) + x0] + sat[y0 * (IW + 1) + x0]) * 4; };
+  const GAP = 5, MARK_CLEAR = 11;
+  const seg = i => ({ a: { x: labels[i].m.x, y: labels[i].m.y }, b: { x: geo[i].ax, y: geo[i].ay } });
+  function cost(i) {
+    const L = labels[i], g = geo[i], sg = seg(i);
+    let c = 0.5 * L.d + 0.003 * L.d * L.d + 0.13 * inkIn(g);
+    const out = (g.x1 - g.x0) * (g.y1 - g.y0) - ov(g, FRAME);
+    if (out > 0.5) c += 5000 + out * 100;
+    for (const o of obst) { const a = ov(g, { x0: o[0], y0: o[1], x1: o[2], y1: o[3] }); if (a > 0) c += (30 + a * 0.6) * o[4]; }
+    for (const f of features) if (rectCircle(g, f.x, f.y, f.r)) c += 50;
+    for (let j = 0; j < labels.length; j++) {
+      const M = labels[j].m;
+      if (rectCircle(g, M.x, M.y, MARK_CLEAR)) c += 700;
+      if (j === i) continue;
+      const gj = geo[j], a = ov(g, gj);
+      if (a > 0) c += 600 + a * 10;
+      else if (g.x0 < gj.x1 + GAP && g.x1 > gj.x0 - GAP && g.y0 < gj.y1 + GAP && g.y1 > gj.y0 - GAP) c += 160;
+      const sj = seg(j);
+      const gjP = { x0: gj.x0 - 3, y0: gj.y0 - 3, x1: gj.x1 + 3, y1: gj.y1 + 3 }, gP = { x0: g.x0 - 3, y0: g.y0 - 3, x1: g.x1 + 3, y1: g.y1 + 3 };
+      if (segRect(sg.a, sg.b, gjP)) c += 500;
+      if (segRect(sj.a, sj.b, gP)) c += 500;
+      if (segSeg(sg.a, sg.b, sj.a, sj.b)) c += 450;
+      if (distSeg(M, sg.a, sg.b) < 9) c += 450;
+      if (distSeg(L.m, sj.a, sj.b) < 9) c += 450;
+    }
+    return c;
+  }
+  let seed = 1;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function anneal(sd) {
+    seed = (sd + (CFG.so || 0)) * 7919 + 13;
+    labels.forEach((L, i) => { L.th = rnd() * Math.PI * 2; L.d = 12 + rnd() * 40; L.sh = rnd() * 2 - 1; geo[i] = boxOf(L); });
+    const T0 = 80, T1 = 0.3, STEPS = CFG.steps;
+    const cur = labels.map((_, i) => cost(i));
+    for (let k = 0; k < STEPS; k++) {
+      const T = T0 * Math.pow(T1 / T0, k / STEPS), i = Math.floor(rnd() * labels.length), L = labels[i];
+      const old = { th: L.th, d: L.d, sh: L.sh }, oldGeo = geo[i];
+      if (rnd() < 0.6) { L.th += (rnd() - 0.5) * 0.8; L.d = Math.max(10, Math.min(230, L.d + (rnd() - 0.5) * 24)); L.sh = Math.max(-1, Math.min(1, L.sh + (rnd() - 0.5) * 0.8)); }
+      else { L.th = rnd() * Math.PI * 2; L.d = 10 + rnd() * 150; L.sh = rnd() * 2 - 1; }
+      geo[i] = boxOf(L);
+      const nc = cost(i);
+      if (nc <= cur[i] || rnd() < Math.exp((cur[i] - nc) / T)) cur[i] = nc;
+      else { L.th = old.th; L.d = old.d; L.sh = old.sh; geo[i] = oldGeo; }
+      // costs of others change when i moves; refresh a few at random so they stay honest
+      if (k % 50 === 0) for (let q = 0; q < 6; q++) { const j = Math.floor(rnd() * labels.length); cur[j] = cost(j); }
+    }
+    let tot = 0; for (let i = 0; i < labels.length; i++) tot += cost(i);
+    return tot;
+  }
+  function violations() {
+    const v = { boxBox: 0, leaderBox: 0, leaderLeader: 0, boxMarker: 0, leaderMarker: 0, outside: 0 };
+    for (let i = 0; i < labels.length; i++) {
+      const g = geo[i], sg = seg(i);
+      if ((g.x1 - g.x0) * (g.y1 - g.y0) - ov(g, FRAME) > 0.5) v.outside++;
+      for (let j = 0; j < labels.length; j++) {
+        const M = labels[j].m;
+        if (rectCircle(g, M.x, M.y, MARK_R)) v.boxMarker++;
+        if (j === i) continue;
+        if (distSeg(M, sg.a, sg.b) < 6.5) v.leaderMarker++;
+        if (segRect(sg.a, sg.b, geo[j])) v.leaderBox++;
+        if (j > i) { if (ov(g, geo[j]) > 0) v.boxBox++; if (segSeg(sg.a, sg.b, seg(j).a, seg(j).b)) v.leaderLeader++; }
+      }
+    }
+    return v;
+  }
+  let best = null, bestTot = Infinity;
+  for (let r = 0; r < CFG.restarts; r++) {
+    const tot = anneal(r + 1);
+    if (tot < bestTot) { bestTot = tot; best = labels.map(L => ({ th: L.th, d: L.d, sh: L.sh })); }
+  }
+  labels.forEach((L, i) => { Object.assign(L, best[i]); geo[i] = boxOf(L); });
+  window.__VIOL = violations(); window.__TOT = bestTot;
+  placed = labels.map((L, i) => ({ id: L.m.id, lines: L.lines, x0: +geo[i].x0.toFixed(2), y0: +geo[i].y0.toFixed(2), w: +L.w.toFixed(2), h: +L.h.toFixed(2), ax: +geo[i].ax.toFixed(2), ay: +geo[i].ay.toFixed(2) }));
+  window.__LAYOUT = placed;
+  svg.removeChild(meas);
+}
+
+const mById = {}; markers.forEach(m => { mById[m.id] = m; });
+const lg = document.createElementNS(NS, 'g'); lg.setAttribute('id', 'labels');
+placed.forEach(P => {
+  const m = mById[P.id]; if (!m) return;
+  const dx = P.ax - m.x, dy = P.ay - m.y, len = Math.hypot(dx, dy) || 1;
+  const grp = document.createElementNS(NS, 'g'); grp.setAttribute('class', 'lbl'); grp.dataset.id = P.id;
+  const ln = document.createElementNS(NS, 'line');
+  ln.setAttribute('x1', m.x + dx / len * 5.2); ln.setAttribute('y1', m.y + dy / len * 5.2);
+  ln.setAttribute('x2', P.ax); ln.setAttribute('y2', P.ay);
+  const rc = document.createElementNS(NS, 'rect');
+  rc.setAttribute('x', P.x0); rc.setAttribute('y', P.y0); rc.setAttribute('width', P.w); rc.setAttribute('height', P.h); rc.setAttribute('rx', 1.6);
+  const tx = document.createElementNS(NS, 'text');
+  P.lines.forEach((s, k) => {
+    const ts = document.createElementNS(NS, 'tspan');
+    ts.setAttribute('x', P.x0 + PADX); ts.setAttribute('y', P.y0 + PADY + FONT * 0.82 + k * LH);
+    ts.textContent = s; tx.appendChild(ts);
+  });
+  grp.append(ln, rc, tx); lg.appendChild(grp);
+});
+svg.appendChild(lg);
+
+// Marker hit areas go on top
+markers.forEach(mk => {
+  const c = document.createElementNS(NS, 'circle');
+  c.setAttribute('cx', mk.x); c.setAttribute('cy', mk.y); c.setAttribute('r', 8);
+  c.setAttribute('class', 'hit'); c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button');
+  c.setAttribute('aria-label', mk.id + ': ' + NAMES[mk.id]);
+  c.dataset.id = mk.id;
+  svg.appendChild(c);
+});
+const hitFor = id => svg.querySelector('.hit[data-id="' + id + '"]');
+const lblFor = id => svg.querySelector('.lbl[data-id="' + id + '"]');
+
+// Names toggle
+const tnames = document.getElementById('tnames');
+let namesOn = false;
+function setNames(on) {
+  namesOn = on; hide(); clearHL();
+  wrap.classList.toggle('names-on', on);
+  tnames.setAttribute('aria-pressed', on ? 'true' : 'false');
+  tnames.textContent = on ? 'Names: ON' : 'Names: OFF';
+}
+tnames.addEventListener('click', () => setNames(!namesOn));
+
+// Highlighting (names on) and tooltip (names off)
+let current = null, dragging = false, hl = null;
+function clearHL() {
+  if (hl) { const l = lblFor(hl), h = hitFor(hl); if (l) l.classList.remove('on'); if (h) h.classList.remove('active'); hl = null; }
+}
+function highlight(id) {
+  clearHL(); hl = id;
+  const l = lblFor(id), h = hitFor(id); if (l) l.classList.add('on'); if (h) h.classList.add('active');
+}
+function place(cx, top, bottom) {
+  const w = wrap.getBoundingClientRect();
+  tip.classList.add('show');
+  const tw2 = tip.offsetWidth, th = tip.offsetHeight;
+  let x = Math.max(4, Math.min(cx - w.left - tw2 / 2, w.width - tw2 - 4));
+  let y = top - w.top - th - 8;
+  if (y < 4) y = bottom - w.top + 8;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function showMarker(c) {
+  if (namesOn) { highlight(c.dataset.id); return; }
+  if (current) current.classList.remove('active');
+  current = c; c.classList.add('active');
+  const id = c.dataset.id;
+  tip.textContent = '';
+  const b = document.createElement('b'); b.textContent = id;
+  tip.append(b, document.createTextNode(NAMES[id]));
+  const r = c.getBoundingClientRect();
+  place(r.left + r.width / 2, r.top, r.bottom);
+}
+function showArea(a, e) {
+  if (current) current.classList.remove('active');
+  current = null;
+  tip.textContent = '';
+  const s = document.createElement('i'); s.style.background = a.dataset.color;
+  tip.append(s, document.createTextNode(a.dataset.label));
+  place(e.clientX, e.clientY - 6, e.clientY + 20);
+}
+function hide() { tip.classList.remove('show'); if (current) current.classList.remove('active'); current = null; }
+const lblId = t => { const g = t.closest && t.closest('.lbl'); return g ? g.dataset.id : null; };
+svg.addEventListener('pointerover', e => {
+  if (dragging) return;
+  const t = e.target, id = lblId(t);
+  if (id) { hide(); highlight(id); }
+  else if (t.classList.contains('hit')) showMarker(t);
+  else if (t.classList.contains('area')) showArea(t, e);
+});
+svg.addEventListener('pointermove', e => {
+  if (dragging || e.pointerType !== 'mouse' || !e.target.classList.contains('area')) return;
+  place(e.clientX, e.clientY - 6, e.clientY + 20);
+});
+svg.addEventListener('pointerout', e => {
+  if (e.pointerType !== 'mouse') return;
+  const t = e.target;
+  if (lblId(t) || t.classList.contains('hit')) { if (namesOn) clearHL(); else hide(); }
+  else if (t.classList.contains('area')) hide();
+});
+svg.addEventListener('focusin', e => { if (e.target.classList.contains('hit')) showMarker(e.target); });
+svg.addEventListener('focusout', () => { hide(); clearHL(); });
+svg.addEventListener('click', e => { const c = e.target.classList; if (!c.contains('hit') && !c.contains('area') && !lblId(e.target)) { hide(); clearHL(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hide(); clearHL(); } });
+vp.addEventListener('scroll', hide);
+
+// Zoom
+const zin = document.getElementById('zin'), zout = document.getElementById('zout'), zfit = document.getElementById('zfit');
+const MIN = 1, MAX = 5;
+let zoom = 1;
+function setZoom(z, fx = 0.5, fy = 0.5) {
+  z = Math.min(MAX, Math.max(MIN, z));
+  if (z === zoom) return;
+  hide();
+  const ox = (vp.scrollLeft + vp.clientWidth * fx) / vp.scrollWidth;
+  const oy = (vp.scrollTop + vp.clientHeight * fy) / vp.scrollHeight;
+  zoom = z;
+  svg.style.width = (z * 100) + '%';
+  vp.scrollLeft = ox * vp.scrollWidth - vp.clientWidth * fx;
+  vp.scrollTop = oy * vp.scrollHeight - vp.clientHeight * fy;
+  vp.classList.toggle('zoomed', z > 1);
+  zin.disabled = z >= MAX; zout.disabled = z <= MIN; zfit.disabled = z <= MIN;
+}
+zin.addEventListener('click', () => setZoom(zoom * 1.5));
+zout.addEventListener('click', () => setZoom(zoom / 1.5));
+zfit.addEventListener('click', () => setZoom(1));
+vp.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  const r = vp.getBoundingClientRect();
+  setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+}, { passive: false });
+
+// Drag to pan with a mouse (touch uses normal scrolling)
+let drag = null;
+vp.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || zoom <= 1) return;
+  drag = { x: e.clientX, y: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!dragging && Math.hypot(dx, dy) < 4) return;
+  dragging = true; hide(); vp.classList.add('panning');
+  vp.scrollLeft = drag.sl - dx; vp.scrollTop = drag.st - dy;
+});
+window.addEventListener('pointerup', () => {
+  drag = null;
+  setTimeout(() => { dragging = false; vp.classList.remove('panning'); }, 0);
+});
+</script>
+</body>
+</html>

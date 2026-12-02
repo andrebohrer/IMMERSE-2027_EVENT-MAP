@@ -10,11 +10,11 @@
 :root[data-theme="dark"]{--bg:#121212;--tip-bg:#f5f5f5;--tip-fg:#111111;--ring:#ffffff;--btn-bg:#242424;--btn-fg:#f2f2f2;--btn-bd:#5a5a5a;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
-.wrap{position:relative;max-width:720px;margin:0 auto}
-.vp{overflow:auto;aspect-ratio:634.8/901.1;background:#fff;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+.wrap{position:relative}
+.vp{overflow:auto;height:calc(100vh - 78px);height:calc(100dvh - 78px);min-height:320px;background:#fff;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 .vp.zoomed{cursor:grab}
 .vp.panning{cursor:grabbing}
-#map{display:block;width:100%;height:auto}
+#map{display:block;width:100%;height:auto;margin:0 auto}
 #map *{pointer-events:none}
 #map .area{pointer-events:fill}
 #map .hit{pointer-events:all;fill:transparent;stroke:none;cursor:pointer}
@@ -1698,19 +1698,30 @@ vp.addEventListener('scroll', hide);
 const zin = document.getElementById('zin'), zout = document.getElementById('zout'), zfit = document.getElementById('zfit');
 const MIN = 1, MAX = 5;
 let zoom = 1;
+const ASP = svg.viewBox.baseVal.width / svg.viewBox.baseVal.height;
+const baseW = () => Math.max(200, Math.floor(Math.min(vp.clientWidth, vp.clientHeight * ASP)));
+const applyWidth = () => { svg.style.width = (baseW() * zoom) + 'px'; };
+// Re-size the map but keep the point under (fx, fy) of the window where it was
+function resizeKeep(fx, fy) {
+  const vr = vp.getBoundingClientRect(), sr = svg.getBoundingClientRect();
+  const px = vr.left + vp.clientWidth * fx, py = vr.top + vp.clientHeight * fy;
+  const u = Math.max(0, Math.min(1, (px - sr.left) / sr.width)), v = Math.max(0, Math.min(1, (py - sr.top) / sr.height));
+  applyWidth();
+  const nr = svg.getBoundingClientRect();
+  vp.scrollLeft += (nr.left + u * nr.width) - px;
+  vp.scrollTop += (nr.top + v * nr.height) - py;
+}
 function setZoom(z, fx = 0.5, fy = 0.5) {
   z = Math.min(MAX, Math.max(MIN, z));
   if (z === zoom) return;
   hide();
-  const ox = (vp.scrollLeft + vp.clientWidth * fx) / vp.scrollWidth;
-  const oy = (vp.scrollTop + vp.clientHeight * fy) / vp.scrollHeight;
   zoom = z;
-  svg.style.width = (z * 100) + '%';
-  vp.scrollLeft = ox * vp.scrollWidth - vp.clientWidth * fx;
-  vp.scrollTop = oy * vp.scrollHeight - vp.clientHeight * fy;
+  resizeKeep(fx, fy);
   vp.classList.toggle('zoomed', z > 1);
   zin.disabled = z >= MAX; zout.disabled = z <= MIN; zfit.disabled = z <= MIN;
 }
+applyWidth();
+window.addEventListener('resize', () => { hide(); resizeKeep(0.5, 0.5); });
 zin.addEventListener('click', () => setZoom(zoom * 1.5));
 zout.addEventListener('click', () => setZoom(zoom / 1.5));
 zfit.addEventListener('click', () => setZoom(1));
